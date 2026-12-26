@@ -9,6 +9,18 @@
     "imageUrl": "https://raw.githubusercontent.com/rmjsggal/jellyfin-plugin-shorts/main/assets/shorts-icon.png",
     "versions": [
       {
+        "version": "0.2.2.0",
+        "targetAbi": "12.2.0.0",
+        "sourceUrl": "https://github.com/rmjsggal/jellyfin-plugin-shorts/releases/download/v0.2.2/jellyfin-shorts-0.2.2.0.zip",
+        "checksum": "B5BF0633DDDC0976C31A53AC908AA5BC",
+        "timestamp": "2026-12-26T16:34:33Z",
+        "changelog": "Add a persistent Whole videos setting that plays each video from start to finish without preview moments.",
+        "dependencies": [
+          "5b6550fa-a014-4f4c-8a2c-59a43680ac6d",
+          "5e87cc92-571a-4d8d-8d98-d2d4147f9f90"
+        ]
+      },
+      {
         "version": "0.2.1.0",
         "targetAbi": "12.2.0.0",
         "sourceUrl": "https://github.com/rmjsggal/jellyfin-plugin-shorts/releases/download/v0.2.1/jellyfin-shorts-0.2.1.0.zip",
