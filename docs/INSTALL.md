@@ -27,6 +27,7 @@ Use the builds targeting `12.2.0.0`. This release uses Plugin Pages' registratio
 4. Install Shorts from the catalog and restart Jellyfin.
 5. Refresh Jellyfin Web and select Shorts from the navigation menu's plugin entries.
 6. Open Dashboard → Plugins → Shorts to choose a library, an optional folder and preview preferences. Turn on **Play whole videos (no preview moments)** to play each video from start to finish. Shorts also appears in the dashboard’s Plugins section. A Shorts icon in the Jellyfin header opens the feed.
+7. To restrict who can use Shorts, open **Who can use Shorts** on the same settings page, turn off **All users can use Shorts**, select the allowed users and click **Save access**. Users who are not allowed do not see the header button or Plugin Pages entry, and `/Shorts/Page` returns 403. Refresh Jellyfin Web after changing access.
 
 The Shorts catalog is empty until the first release workflow publishes its ZIP successfully. Releases are previews pending real-server testing.
 

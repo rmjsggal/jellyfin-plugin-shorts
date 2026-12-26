@@ -5,6 +5,12 @@
     var scheduled = false;
     var retry;
     var selector = '[data-shorts-navigation]';
+    var pluginPageSelector = 'a[data-plugin-pages="true"][href*="/Shorts/Page"]';
+    var dividerSelector = 'hr[data-plugin-pages]';
+    var accessCache = {};
+    var pending = {};
+    var currentUserId = null;
+    var allowed = null;
     var style = document.createElement('style');
     style.textContent = '.shorts-navbar-button[data-shorts-navigation]{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:48px;height:48px;padding:12px;box-sizing:border-box;border:0;border-radius:50%;background:transparent;color:inherit;text-decoration:none;cursor:pointer;vertical-align:middle}.shorts-navbar-button[data-shorts-navigation]:hover{background:rgba(255,255,255,.12)}.shorts-navbar-button[data-shorts-navigation]:focus-visible{outline:2px solid currentColor;outline-offset:-3px}.shorts-navbar-button[data-shorts-navigation]>svg{display:block;width:24px;height:24px;flex-shrink:0;fill:currentColor}';
     document.head.appendChild(style);
@@ -28,16 +34,37 @@
         link.appendChild(icon);
         return link;
     }
-    function sync() {
-        clearTimeout(retry);
-        var api = window.ApiClient;
-        if (!api || !api.getCurrentUserId) { retry = setTimeout(sync, 250); return; }
-        var signedIn;
-        try { signedIn = api.getCurrentUserId(); } catch (_) { retry = setTimeout(sync, 250); return; }
-        if (!signedIn) {
-            document.querySelectorAll(selector).forEach(function (link) { link.remove(); });
-            return;
+    function removeAll() {
+        document.querySelectorAll(selector).forEach(function (link) { link.remove(); });
+        document.querySelectorAll(pluginPageSelector).forEach(function (link) { link.remove(); });
+        document.querySelectorAll(dividerSelector).forEach(function (divider) { divider.remove(); });
+    }
+    function checkAccess(api, userId) {
+        if (Object.prototype.hasOwnProperty.call(accessCache, userId)) return Promise.resolve(accessCache[userId]);
+        var request;
+        try {
+            if (api.getJSON && api.getUrl) {
+                request = api.getJSON(api.getUrl('Shorts/Access'));
+            } else if (api.getUrl && api.accessToken && window.fetch) {
+                request = window.fetch(api.getUrl('Shorts/Access'), {
+                    headers: { Authorization: 'MediaBrowser Token="' + api.accessToken() + '"' }
+                }).then(function (response) {
+                    if (!response.ok) throw new Error('Access request failed');
+                    return response.json();
+                });
+            } else {
+                return Promise.resolve(false);
+            }
+        } catch (_) {
+            return Promise.resolve(false);
         }
+        return Promise.resolve(request).then(function (data) {
+            var result = !!(data && data.allowed === true);
+            accessCache[userId] = result;
+            return result;
+        }).catch(function () { return false; });
+    }
+    function inject() {
         var targets = new Map();
         document.querySelectorAll('.headerRight').forEach(function (header) { targets.set(header, false); });
         // Modern Jellyfin uses an MUI toolbar rather than .headerRight. Insert in
@@ -54,6 +81,30 @@
         targets.forEach(function (modern, target) {
             if (!target.querySelector(selector)) target.prepend(createLink(modern));
         });
+    }
+    function sync() {
+        clearTimeout(retry);
+        var api = window.ApiClient;
+        if (!api || !api.getCurrentUserId) { retry = setTimeout(sync, 250); return; }
+        var signedIn;
+        try { signedIn = api.getCurrentUserId(); } catch (_) { retry = setTimeout(sync, 250); return; }
+        if (!signedIn) {
+            currentUserId = null;
+            allowed = null;
+            removeAll();
+            return;
+        }
+        if (signedIn !== currentUserId) { currentUserId = signedIn; allowed = null; }
+        if (allowed === false) { removeAll(); return; }
+        if (allowed === true) { inject(); return; }
+        if (!pending[signedIn]) {
+            pending[signedIn] = checkAccess(api, signedIn).then(function (result) {
+                delete pending[signedIn];
+                if (currentUserId !== signedIn) return;
+                allowed = result;
+                if (result) inject(); else removeAll();
+            });
+        }
     }
     new MutationObserver(function () {
         if (scheduled) return;

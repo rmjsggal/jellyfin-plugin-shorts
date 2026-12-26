@@ -1,7 +1,10 @@
 using System.Net;
 using System.Security.Claims;
+using System.Text;
 using System.Text.Encodings.Web;
+using System.Text.Json;
 using Jellyfin.Plugin.Shorts;
+using MediaBrowser.Controller.Library;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -16,13 +19,16 @@ namespace Jellyfin.Plugin.Shorts.Tests;
 
 public sealed class WebTests
 {
-    private static async Task<WebApplication> Server()
+    private static async Task<WebApplication> Server(PluginConfiguration? config = null, FakeUserManager? users = null)
     {
+        var plugin = new Plugin(new TestPaths(), new TestSerializer());
+        plugin.UpdateConfiguration(config ?? new PluginConfiguration());
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Services.AddControllers().AddApplicationPart(typeof(ShortsController).Assembly);
         builder.Services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, TestAuth>("Test", _ => { });
         builder.Services.AddAuthorization();
+        builder.Services.AddSingleton<IUserManager>(users ?? new FakeUserManager());
         var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();
@@ -43,6 +49,99 @@ public sealed class WebTests
         var body = await page.Content.ReadAsStringAsync();
         Assert.Contains("mountJellyfin", body);
         Assert.DoesNotContain("api_key=", body);
+    }
+
+    [Fact]
+    public async Task PageDeniesUsersWhenAccessIsRestricted()
+    {
+        var allowed = Guid.NewGuid();
+        var denied = Guid.NewGuid();
+        var config = new PluginConfiguration { AllowAllUsers = false, AllowedUserIds = [allowed.ToString("N")] };
+        await using var server = await Server(config);
+        using var allowedClient = server.GetTestClient();
+        allowedClient.DefaultRequestHeaders.Add("X-Test-User", allowed.ToString("N"));
+        Assert.Equal(HttpStatusCode.OK, (await allowedClient.GetAsync("/Shorts/Page")).StatusCode);
+        using var deniedClient = server.GetTestClient();
+        deniedClient.DefaultRequestHeaders.Add("X-Test-User", denied.ToString("N"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await deniedClient.GetAsync("/Shorts/Page")).StatusCode);
+    }
+
+    [Fact]
+    public async Task AccessEndpointReportsCurrentUserPermission()
+    {
+        var allowed = Guid.NewGuid();
+        var denied = Guid.NewGuid();
+        var config = new PluginConfiguration { AllowAllUsers = false, AllowedUserIds = [allowed.ToString("D")] };
+        await using var server = await Server(config);
+        using var allowedClient = server.GetTestClient();
+        allowedClient.DefaultRequestHeaders.Add("X-Test-User", allowed.ToString("N"));
+        var allowedResponse = await allowedClient.GetAsync("/Shorts/Access");
+        Assert.Equal(HttpStatusCode.OK, allowedResponse.StatusCode);
+        using (var json = JsonDocument.Parse(await allowedResponse.Content.ReadAsStringAsync()))
+            Assert.True(json.RootElement.GetProperty("allowed").GetBoolean());
+
+        using var deniedClient = server.GetTestClient();
+        deniedClient.DefaultRequestHeaders.Add("X-Test-User", denied.ToString("N"));
+        var deniedResponse = await deniedClient.GetAsync("/Shorts/Access");
+        Assert.Equal(HttpStatusCode.OK, deniedResponse.StatusCode);
+        using (var json = JsonDocument.Parse(await deniedResponse.Content.ReadAsStringAsync()))
+            Assert.False(json.RootElement.GetProperty("allowed").GetBoolean());
+
+        using var apiKeyClient = server.GetTestClient();
+        apiKeyClient.DefaultRequestHeaders.Add("X-Test-Api-Key", "True");
+        var apiKeyResponse = await apiKeyClient.GetAsync("/Shorts/Access");
+        using (var json = JsonDocument.Parse(await apiKeyResponse.Content.ReadAsStringAsync()))
+            Assert.True(json.RootElement.GetProperty("allowed").GetBoolean());
+    }
+
+    [Fact]
+    public async Task AccessConfigRequiresAdministratorAndPersistsChanges()
+    {
+        var admin = Guid.NewGuid();
+        var viewer = Guid.NewGuid();
+        var users = new FakeUserManager((admin, "Admin", true), (viewer, "Viewer", false));
+        await using var server = await Server(new PluginConfiguration(), users);
+
+        using var viewerClient = server.GetTestClient();
+        viewerClient.DefaultRequestHeaders.Add("X-Test-User", viewer.ToString("N"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewerClient.GetAsync("/Shorts/AccessConfig")).StatusCode);
+        var deniedPost = await viewerClient.PostAsync("/Shorts/AccessConfig", new StringContent("{\"allowAllUsers\":false}", Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.Forbidden, deniedPost.StatusCode);
+
+        using var adminClient = server.GetTestClient();
+        adminClient.DefaultRequestHeaders.Add("X-Test-User", admin.ToString("N"));
+        var initial = await adminClient.GetAsync("/Shorts/AccessConfig");
+        Assert.Equal(HttpStatusCode.OK, initial.StatusCode);
+        using (var json = JsonDocument.Parse(await initial.Content.ReadAsStringAsync()))
+        {
+            Assert.True(json.RootElement.GetProperty("allowAllUsers").GetBoolean());
+            Assert.Empty(json.RootElement.GetProperty("allowedUserIds").EnumerateArray());
+        }
+
+        var target = Guid.NewGuid();
+        var payload = JsonSerializer.Serialize(new
+        {
+            allowAllUsers = false,
+            allowedUserIds = new[] { target.ToString("D"), target.ToString("N").ToUpperInvariant(), "not-a-guid" }
+        });
+        var saved = await adminClient.PostAsync("/Shorts/AccessConfig", new StringContent(payload, Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        using (var json = JsonDocument.Parse(await saved.Content.ReadAsStringAsync()))
+        {
+            Assert.False(json.RootElement.GetProperty("allowAllUsers").GetBoolean());
+            Assert.Equal([target.ToString("N")], json.RootElement.GetProperty("allowedUserIds").EnumerateArray().Select(item => item.GetString()!).ToArray());
+        }
+
+        var reloaded = await adminClient.GetAsync("/Shorts/AccessConfig");
+        using (var json = JsonDocument.Parse(await reloaded.Content.ReadAsStringAsync()))
+        {
+            Assert.False(json.RootElement.GetProperty("allowAllUsers").GetBoolean());
+            Assert.Equal([target.ToString("N")], json.RootElement.GetProperty("allowedUserIds").EnumerateArray().Select(item => item.GetString()!).ToArray());
+        }
+
+        using var apiKeyClient = server.GetTestClient();
+        apiKeyClient.DefaultRequestHeaders.Add("X-Test-Api-Key", "True");
+        Assert.Equal(HttpStatusCode.OK, (await apiKeyClient.GetAsync("/Shorts/AccessConfig")).StatusCode);
     }
 
     [Theory]
@@ -77,8 +176,17 @@ public sealed class TestAuth(IOptionsMonitor<AuthenticationSchemeOptions> option
 {
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        if (!Request.Headers.ContainsKey("X-Test-User")) return Task.FromResult(AuthenticateResult.NoResult());
-        var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "viewer")], Scheme.Name);
+        var hasUser = Request.Headers.TryGetValue("X-Test-User", out var userId);
+        var hasApiKey = Request.Headers.TryGetValue("X-Test-Api-Key", out var apiKey);
+        if (!hasUser && !hasApiKey) return Task.FromResult(AuthenticateResult.NoResult());
+        var claims = new List<Claim>();
+        if (hasUser)
+        {
+            claims.Add(new Claim(ClaimTypes.NameIdentifier, userId.ToString()));
+            claims.Add(new Claim("Jellyfin-UserId", userId.ToString()));
+        }
+        if (hasApiKey) claims.Add(new Claim("Jellyfin-IsApiKey", apiKey.ToString()));
+        var identity = new ClaimsIdentity(claims, Scheme.Name);
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name)));
     }
 }

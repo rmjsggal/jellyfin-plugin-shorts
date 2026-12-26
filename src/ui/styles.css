@@ -73,3 +73,8 @@
 .shorts-folder-item:hover,.shorts-folder-more:hover{border-color:var(--accent)}
 .shorts-folder-more{text-align:center}
 .shorts-moments-off{opacity:.55}
+.shorts-access-setting h3{margin:0 0 4px;font-size:18px}
+.shorts-access-users{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.shorts-access-users label{font-size:14px;font-weight:500}
+.shorts-access-admin{color:#b9c6c0}
+.shorts-access-actions{margin-top:10px}

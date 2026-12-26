@@ -177,3 +177,18 @@ it('avoids revisiting folders when walking cyclic folder data',async()=>{
   expect(items.map(item=>item.id)).toEqual(['v1','v2']);
   expect(requests).toEqual(['library','library','a','b']);
 });
+it('loads and saves access configuration and lists users',async()=>{
+  const fetchMock=vi.fn(async(url: unknown,init?: RequestInit)=>{
+    const value=String(url);
+    if(value.endsWith('/Shorts/AccessConfig')&&init?.method==='POST') return new Response(JSON.stringify({allowAllUsers:false,allowedUserIds:['abc']}));
+    if(value.endsWith('/Shorts/AccessConfig')) return new Response(JSON.stringify({allowAllUsers:true,allowedUserIds:[]}));
+    if(value.endsWith('/Users')) return new Response(JSON.stringify([{Id:'u1',Name:'Alice',Policy:{IsAdministrator:false}},{Id:'u2',Name:'Admin',Policy:{IsAdministrator:true}}]));
+    throw new Error(`Unexpected request: ${value}`);
+  });
+  vi.stubGlobal('fetch',fetchMock);
+  const host=createJellyfinHost({server:'https://example.test',token:'test',userId:'admin',deviceId:'device'},()=>{});
+  const signal=new AbortController().signal;
+  await expect(host.accessConfig!(signal)).resolves.toEqual({allowAllUsers:true,allowedUserIds:[]});
+  await expect(host.saveAccessConfig!({allowAllUsers:false,allowedUserIds:['abc']},signal)).resolves.toEqual({allowAllUsers:false,allowedUserIds:['abc']});
+  await expect(host.users!(signal)).resolves.toEqual([{id:'u1',name:'Alice',isAdministrator:false},{id:'u2',name:'Admin',isAdministrator:true}]);
+});

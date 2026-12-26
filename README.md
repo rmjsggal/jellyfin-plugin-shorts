@@ -22,6 +22,10 @@ https://raw.githubusercontent.com/rmjsggal/jellyfin-plugin-shorts/main/manifest.
 
 The catalog is populated automatically after a successful version-tag release. Downloadable packages are on the [releases page](https://github.com/rmjsggal/jellyfin-plugin-shorts/releases).
 
+## Changes in 0.2.3
+
+- **Per-user access control:** Dashboard → Plugins → Shorts now includes **Who can use Shorts**. By default all users can use Shorts. Turn off **All users can use Shorts**, select the allowed Jellyfin users and save. The server enforces access on `/Shorts/Page` and reports the current user's permission through `/Shorts/Access`; the header button and Plugin Pages sidebar entry are hidden for users who are not allowed. API-key requests remain allowed.
+
 ## Changes in 0.2.2
 
 - **Whole videos setting:** Settings now includes **Play whole videos (no preview moments)**. When enabled, every video starts from the beginning in full-video mode with segments off. The per-video Segments button still works as a temporary override for the current video and does not change the saved setting. Preview and moment lengths are ignored while whole videos is on. The default remains preview moments on.
@@ -98,7 +102,7 @@ The standalone build is in `dist/`. The plugin frontend is embedded in `Jellyfin
 
 ## Automated releases
 
-GitHub Actions checks public-source hygiene, tests both frontend and plugin HTTP behavior, and builds both app modes on pushes and pull requests. A tag such as `v0.2.2` must match the C# project's version `0.2.2.0`.
+GitHub Actions checks public-source hygiene, tests both frontend and plugin HTTP behavior, and builds both app modes on pushes and pull requests. A tag such as `v0.2.3` must match the C# project's version `0.2.3.0`.
 
 Pushing the tag builds the ZIP, publishes a GitHub release with SHA-256 verification, then updates the Jellyfin `manifest.json` catalog. The workflow uses GitHub's built-in token, with no personal access token or home-server credentials. It does not install anything on a private server. Initial releases are marked as previews until real-server integration is validated.
 

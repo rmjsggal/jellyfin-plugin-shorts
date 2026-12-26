@@ -11,7 +11,7 @@ function throwIfAborted(signal: AbortSignal) {
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
 }
 function authorization(device: string, token?: string) {
-  return `MediaBrowser Client="Jellyfin Shorts", Device="Browser", DeviceId="${device}", Version="0.2.2"${token ? `, Token="${token}"` : ''}`;
+  return `MediaBrowser Client="Jellyfin Shorts", Device="Browser", DeviceId="${device}", Version="0.2.3"${token ? `, Token="${token}"` : ''}`;
 }
 export function normalizeServer(input: string) {
   const u = new URL(input);
@@ -89,6 +89,28 @@ export function createJellyfinHost(session: Session, exit: () => void, onExpired
       const data = await api(`/Items?${q}`, signal);
       const items = (data?.Items ?? []).filter((x: any) => x?.Id && typeof x.Name === 'string').map((x: any) => ({ id: x.Id, name: x.Name }));
       return { items, total: Number.isFinite(data?.TotalRecordCount) ? data.TotalRecordCount : items.length };
+    },
+    async accessConfig(signal) {
+      const data = await api('/Shorts/AccessConfig', signal);
+      return {
+        allowAllUsers: data?.allowAllUsers !== false,
+        allowedUserIds: Array.isArray(data?.allowedUserIds) ? data.allowedUserIds.filter((x: any) => typeof x === 'string') : [],
+      };
+    },
+    async saveAccessConfig(config, signal) {
+      const data = await api('/Shorts/AccessConfig', signal, { method: 'POST', body: JSON.stringify(config) });
+      return {
+        allowAllUsers: data?.allowAllUsers !== false,
+        allowedUserIds: Array.isArray(data?.allowedUserIds) ? data.allowedUserIds.filter((x: any) => typeof x === 'string') : [],
+      };
+    },
+    async users(signal) {
+      const data = await api('/Users', signal);
+      return (Array.isArray(data) ? data : []).filter((x: any) => x?.Id).map((x: any) => ({
+        id: x.Id,
+        name: x.Name || x.Id,
+        isAdministrator: x.Policy?.IsAdministrator === true,
+      }));
     },
     async videos(library, signal) {
       const items: Video[] = [];
