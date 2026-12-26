@@ -82,7 +82,7 @@ def main():
               'sourceUrl':f'https://github.com/{REPOSITORY}/releases/download/{tag}/{archive.name}',
               'checksum':hashlib.md5(data,usedforsecurity=False).hexdigest().upper(),
               'timestamp':datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-              'changelog':'Fix the Jellyfin 12 dashboard settings page, list all server libraries for administrators, and add a folder picker for nested and home-video libraries.',
+              'changelog':'Fall back to a bounded non-recursive folder walk when a library has no recursive item results, so nested and home-video libraries still play all videos.',
               'dependencies':['5b6550fa-a014-4f4c-8a2c-59a43680ac6d','5e87cc92-571a-4d8d-8d98-d2d4147f9f90']
             }]}]
     (output/'release-manifest.json').write_text(json.dumps(entry,indent=2)+'\n')

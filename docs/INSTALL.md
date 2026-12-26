@@ -43,7 +43,7 @@ Do not put the ZIP itself into the plugin directory. The release ZIP includes th
 
 - **Missing menu entry:** confirm all three plugins loaded, run the “Register Shorts page” scheduled task, refresh Jellyfin Web, and inspect the server log for the registration message.
 - **Page does not load:** verify that Plugin Pages and File Transformation target your server's ABI. Browser caches may require a refresh after upgrades.
-- **Empty feed for a home-video or nested library:** if a library shares its folder with another library, Jellyfin can report no items for the nested library. In Settings, choose the parent library and select the folder from the folder picker.
+- **Empty feed for a home-video or nested library:** if a library shares its folder with another library, Jellyfin can report no items for the nested library. The plugin falls back to walking the folder tree when the recursive query is empty. If the feed is still empty, choose the parent library and select the folder from the folder picker.
 - **Missing library in Settings:** administrators see all server libraries; other users see the libraries their policy allows. If an administrator still sees a shorter list, confirm the account has the Administrator role and refresh Jellyfin Web.
 - **Playback cannot start:** check the user's playback/transcoding permissions and the server's supported encoding configuration. Test the original item through normal Jellyfin playback.
 - **Repeated moments or incorrect seek position:** report the source format, playback method and browser version. Do not attach access tokens, stream URLs containing credentials, private server addresses, or unredacted logs.

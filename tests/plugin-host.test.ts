@@ -104,3 +104,76 @@ it('queries videos recursively from a selected folder with runtime fields',async
   expect(items).toHaveLength(1);
   expect(items[0]).toMatchObject({id:'video',name:'Clip',duration:5});
 });
+it('walks folders non-recursively when the recursive query returns no videos',async()=>{
+  const requests: URL[]=[];
+  const fetchMock=vi.fn(async(url: unknown)=>{
+    const parsed=new URL(String(url));
+    requests.push(parsed);
+    const parent=parsed.searchParams.get('ParentId');
+    const start=Number(parsed.searchParams.get('StartIndex'));
+    if(parsed.searchParams.get('Recursive')==='true') return new Response(JSON.stringify({Items:[],TotalRecordCount:0}));
+    expect(parsed.searchParams.get('IncludeItemTypes')).toBe('Folder,Video,Movie,Episode,MusicVideo');
+    expect(parsed.searchParams.get('Fields')).toBe('RunTimeTicks');
+    expect(parsed.searchParams.get('Limit')).toBe('200');
+    if(parent==='library') return new Response(JSON.stringify({Items:[{Id:'a',Name:'A',Type:'Folder'},{Id:'b',Name:'B',Type:'Folder'}],TotalRecordCount:2}));
+    if(parent==='a'&&start===0) return new Response(JSON.stringify({Items:[{Id:'a-child',Name:'Child',Type:'Folder'},{Id:'v1',Name:'One',Type:'Video',RunTimeTicks:10_000_000}],TotalRecordCount:3}));
+    if(parent==='a'&&start===2) return new Response(JSON.stringify({Items:[{Id:'v2',Name:'Unknown',Type:'Video'},{Id:'v3',Name:'Three',Type:'Video',RunTimeTicks:30_000_000}],TotalRecordCount:3}));
+    if(parent==='b') return new Response(JSON.stringify({Items:[{Id:'v5',Name:'Five',Type:'Movie',RunTimeTicks:50_000_000}],TotalRecordCount:1}));
+    if(parent==='a-child') return new Response(JSON.stringify({Items:[{Id:'v4',Name:'Four',Type:'Episode',RunTimeTicks:40_000_000}],TotalRecordCount:1}));
+    throw new Error(`Unexpected request: ${parsed}`);
+  });
+  vi.stubGlobal('fetch',fetchMock);
+  const host=createJellyfinHost({server:'https://example.test',token:'test',userId:'user',deviceId:'device'},()=>{});
+  const items=await host.videos('library',new AbortController().signal);
+  expect(items.map(item=>item.id)).toEqual(['v1','v3','v5','v4']);
+  expect(requests.map(request=>request.searchParams.get('ParentId'))).toEqual(['library','library','a','a','b','a-child']);
+  expect(requests.map(request=>request.searchParams.get('Recursive'))).toEqual(['true','false','false','false','false','false']);
+  expect(requests[3].searchParams.get('StartIndex')).toBe('2');
+});
+it('does not walk folders when the recursive query returns videos',async()=>{
+  const fetchMock=vi.fn(async(url: unknown)=>{
+    const parsed=new URL(String(url));
+    expect(parsed.searchParams.get('Recursive')).toBe('true');
+    return new Response(JSON.stringify({Items:[{Id:'v',Name:'Clip',Type:'Video',RunTimeTicks:50_000_000}],TotalRecordCount:1}));
+  });
+  vi.stubGlobal('fetch',fetchMock);
+  const host=createJellyfinHost({server:'https://example.test',token:'test',userId:'user',deviceId:'device'},()=>{});
+  const items=await host.videos('library',new AbortController().signal);
+  expect(items).toHaveLength(1);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+it('stops the folder walk when the signal is aborted',async()=>{
+  const controller=new AbortController();
+  const requests: string[]=[];
+  const fetchMock=vi.fn(async(url: unknown)=>{
+    const parsed=new URL(String(url));
+    const parent=parsed.searchParams.get('ParentId')!;
+    requests.push(parent);
+    if(parsed.searchParams.get('Recursive')==='true') return new Response(JSON.stringify({Items:[],TotalRecordCount:0}));
+    if(parent==='library') return new Response(JSON.stringify({Items:[{Id:'a',Name:'A',Type:'Folder'}],TotalRecordCount:1}));
+    if(parent==='a') { controller.abort(); return new Response(JSON.stringify({Items:[{Id:'v',Name:'Clip',Type:'Video',RunTimeTicks:10_000_000}],TotalRecordCount:1})); }
+    throw new Error(`Unexpected request: ${parent}`);
+  });
+  vi.stubGlobal('fetch',fetchMock);
+  const host=createJellyfinHost({server:'https://example.test',token:'test',userId:'user',deviceId:'device'},()=>{});
+  await expect(host.videos('library',controller.signal)).rejects.toMatchObject({name:'AbortError'});
+  expect(requests).toEqual(['library','library','a']);
+});
+it('avoids revisiting folders when walking cyclic folder data',async()=>{
+  const requests: string[]=[];
+  const fetchMock=vi.fn(async(url: unknown)=>{
+    const parsed=new URL(String(url));
+    const parent=parsed.searchParams.get('ParentId')!;
+    requests.push(parent);
+    if(parsed.searchParams.get('Recursive')==='true') return new Response(JSON.stringify({Items:[],TotalRecordCount:0}));
+    if(parent==='library') return new Response(JSON.stringify({Items:[{Id:'a',Name:'A',Type:'Folder'}],TotalRecordCount:1}));
+    if(parent==='a') return new Response(JSON.stringify({Items:[{Id:'b',Name:'B',Type:'Folder'},{Id:'v1',Name:'One',Type:'Video',RunTimeTicks:10_000_000}],TotalRecordCount:2}));
+    if(parent==='b') return new Response(JSON.stringify({Items:[{Id:'a',Name:'A again',Type:'Folder'},{Id:'library',Name:'Root again',Type:'Folder'},{Id:'v2',Name:'Two',Type:'Video',RunTimeTicks:20_000_000}],TotalRecordCount:3}));
+    throw new Error(`Unexpected request: ${parent}`);
+  });
+  vi.stubGlobal('fetch',fetchMock);
+  const host=createJellyfinHost({server:'https://example.test',token:'test',userId:'user',deviceId:'device'},()=>{});
+  const items=await host.videos('library',new AbortController().signal);
+  expect(items.map(item=>item.id)).toEqual(['v1','v2']);
+  expect(requests).toEqual(['library','library','a','b']);
+});

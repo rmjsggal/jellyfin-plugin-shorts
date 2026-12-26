@@ -22,6 +22,10 @@ https://raw.githubusercontent.com/rmjsggal/jellyfin-plugin-shorts/main/manifest.
 
 The catalog is populated automatically after a successful version-tag release. Downloadable packages are on the [releases page](https://github.com/rmjsggal/jellyfin-plugin-shorts/releases).
 
+## Changes in 0.2.1
+
+- **Folder-walk fallback for missing ancestor indexes:** when the recursive `/Items` query returns no usable videos, the host walks the library or folder tree non-recursively with paged child queries. It collects the same video item types with a known runtime at any depth, queues folders breadth-first, skips already visited folders to avoid cycles, honors cancellation, and stops at bounded page and video limits. This covers home-video and nested libraries whose items have no ancestor index rows.
+
 ## Changes in 0.2.0
 
 - **Dashboard settings page:** the configuration page now finds its mount element in the page DOM instead of relying on `document.currentScript`. It loads in the Jellyfin 12 dashboard and in the classic plugin page loader. A regression test covers script evaluation from a temporary `<head>` script.
@@ -43,7 +47,7 @@ Each source-length range has its own maximum preview duration and moment length:
 
 Videos shorter than their preview cap play in full as one continuous excerpt. Longer videos contribute nonoverlapping moments from different timeline regions, played in chronological order. Settings explains the resulting moment count before saving. In the plugin, choose a library, an optional folder and preview preferences under Dashboard → Plugins → Shorts. The standalone app keeps its Settings button. Use the Shorts icon in the Jellyfin header to open the feed.
 
-The folder picker starts at the chosen library's root. Open folders to browse deeper, use the breadcrumb to return to a parent folder or the library root, search folders at the current location, and load more folders when a library has large pages. The feed queries videos recursively inside the selected library or folder, so a folder picker selection works for libraries whose files live in a parent library's tree. The selected library and folder are stored with the browser-local preferences for that server and user.
+The folder picker starts at the chosen library's root. Open folders to browse deeper, use the breadcrumb to return to a parent folder or the library root, search folders at the current location, and load more folders when a library has large pages. The feed queries videos recursively inside the selected library or folder, so a folder picker selection works for libraries whose files live in a parent library's tree. If that recursive query returns no videos, the plugin walks the folder tree in paged non-recursive steps to find videos at any depth. The selected library and folder are stored with the browser-local preferences for that server and user.
 
 Settings are browser-local; the plugin scopes them to the server and user. The client does not report watched or resume progress. Verify this behavior with any additional playback-reporting plugins in your installation.
 
@@ -88,7 +92,7 @@ The standalone build is in `dist/`. The plugin frontend is embedded in `Jellyfin
 
 ## Automated releases
 
-GitHub Actions checks public-source hygiene, tests both frontend and plugin HTTP behavior, and builds both app modes on pushes and pull requests. A tag such as `v0.2.0` must match the C# project's version `0.2.0.0`.
+GitHub Actions checks public-source hygiene, tests both frontend and plugin HTTP behavior, and builds both app modes on pushes and pull requests. A tag such as `v0.2.1` must match the C# project's version `0.2.1.0`.
 
 Pushing the tag builds the ZIP, publishes a GitHub release with SHA-256 verification, then updates the Jellyfin `manifest.json` catalog. The workflow uses GitHub's built-in token, with no personal access token or home-server credentials. It does not install anything on a private server. Initial releases are marked as previews until real-server integration is validated.
 

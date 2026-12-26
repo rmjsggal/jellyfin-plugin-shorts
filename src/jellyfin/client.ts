@@ -3,8 +3,15 @@ import type { ShortsHost, Stream } from '../host/types';
 import type { Video } from '../core/preview';
 export interface Session { server: string; token: string; userId: string; deviceId: string }
 const ticks = 10_000_000;
+const videoTypes = new Set(['Movie', 'Episode', 'Video', 'MusicVideo']);
+const fallbackPageSize = 200;
+const maxFallbackPages = 5000;
+const maxFallbackVideos = 100_000;
+function throwIfAborted(signal: AbortSignal) {
+  if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+}
 function authorization(device: string, token?: string) {
-  return `MediaBrowser Client="Jellyfin Shorts", Device="Browser", DeviceId="${device}", Version="0.2.0"${token ? `, Token="${token}"` : ''}`;
+  return `MediaBrowser Client="Jellyfin Shorts", Device="Browser", DeviceId="${device}", Version="0.2.1"${token ? `, Token="${token}"` : ''}`;
 }
 export function normalizeServer(input: string) {
   const u = new URL(input);
@@ -88,12 +95,44 @@ export function createJellyfinHost(session: Session, exit: () => void, onExpired
       let index = 0;
       // Fetch in bounded pages so large libraries do not require one huge response.
       while (true) {
+        throwIfAborted(signal);
         const q = new URLSearchParams({ UserId: session.userId, ParentId: library, Recursive: 'true', IncludeItemTypes: 'Movie,Episode,Video,MusicVideo', Fields: 'RunTimeTicks', StartIndex: String(index), Limit: '200', EnableTotalRecordCount: 'true' });
         const data = await api(`/Items?${q}`, signal);
+        throwIfAborted(signal);
         const page = data?.Items ?? [];
         items.push(...page.filter((x: any) => x.RunTimeTicks > 0).map((x: any) => ({ id: x.Id, name: x.Name, series: x.SeriesName, duration: x.RunTimeTicks / ticks })));
         index += page.length;
         if (!page.length || (Number.isFinite(data?.TotalRecordCount) && index >= data.TotalRecordCount)) break;
+      }
+      if (items.length) return items;
+      // Some libraries have items without ancestor index rows, so recursive queries return nothing.
+      // Walk the item tree non-recursively instead, with cycle protection and bounded work.
+      const queue = [library];
+      const visited = new Set([library]);
+      let queueIndex = 0;
+      let pages = 0;
+      while (queueIndex < queue.length && pages < maxFallbackPages && items.length < maxFallbackVideos) {
+        const parentId = queue[queueIndex++];
+        let start = 0;
+        while (pages < maxFallbackPages && items.length < maxFallbackVideos) {
+          throwIfAborted(signal);
+          const q = new URLSearchParams({ UserId: session.userId, ParentId: parentId, Recursive: 'false', IncludeItemTypes: 'Folder,Video,Movie,Episode,MusicVideo', Fields: 'RunTimeTicks', StartIndex: String(start), Limit: String(fallbackPageSize), EnableTotalRecordCount: 'true' });
+          pages++;
+          const data = await api(`/Items?${q}`, signal);
+          throwIfAborted(signal);
+          const page = data?.Items ?? [];
+          for (const x of page) {
+            if (videoTypes.has(x?.Type) && x.RunTimeTicks > 0) {
+              items.push({ id: x.Id, name: x.Name, series: x.SeriesName, duration: x.RunTimeTicks / ticks });
+              if (items.length >= maxFallbackVideos) break;
+            } else if (x?.Type === 'Folder' && x.Id && !visited.has(x.Id)) {
+              visited.add(x.Id);
+              queue.push(x.Id);
+            }
+          }
+          start += page.length;
+          if (!page.length || (Number.isFinite(data?.TotalRecordCount) && start >= data.TotalRecordCount)) break;
+        }
       }
       return items;
     },
