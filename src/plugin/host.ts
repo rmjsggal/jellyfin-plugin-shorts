@@ -22,9 +22,11 @@ export function createPluginHost(api: JellyfinWebApi, navigate: (hash: string) =
     exitLabel:'Back to Jellyfin',
     settingsPage:true,
     libraryId:saved?.libraryId,
+    folderId:saved?.folderId,
+    folderName:typeof saved?.folderName==='string'?saved.folderName:undefined,
     artwork:video=>api.getUrl(`Items/${encodeURIComponent(video.id)}/Images/Primary?maxWidth=680&quality=85`),
     previewSettings:normalizePreviewSettings(saved || undefined),
-    savePreviewSettings(settings) { try { storage?.setItem(settingsKey,JSON.stringify(settings)); } catch { /* Keep session settings. */ } },
+    savePreviewSettings(settings,selection) { try { storage?.setItem(settingsKey,JSON.stringify(selection?{...settings,...selection}:settings)); } catch { /* Keep session settings. */ } },
     openVideo(video) { navigate(`#/details?id=${encodeURIComponent(video.id)}`); }
   };
 }

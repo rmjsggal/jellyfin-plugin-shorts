@@ -4,7 +4,7 @@ import type { Video } from '../core/preview';
 export interface Session { server: string; token: string; userId: string; deviceId: string }
 const ticks = 10_000_000;
 function authorization(device: string, token?: string) {
-  return `MediaBrowser Client="Jellyfin Shorts", Device="Browser", DeviceId="${device}", Version="0.1.0"${token ? `, Token="${token}"` : ''}`;
+  return `MediaBrowser Client="Jellyfin Shorts", Device="Browser", DeviceId="${device}", Version="0.2.0"${token ? `, Token="${token}"` : ''}`;
 }
 export function normalizeServer(input: string) {
   const u = new URL(input);
@@ -45,8 +45,43 @@ export function createJellyfinHost(session: Session, exit: () => void, onExpired
       return typeof data?.IsFavorite === 'boolean' ? data.IsFavorite : favorite;
     },
     async libraries(signal) {
+      let user: any;
+      try {
+        user = await api(`/Users/${session.userId}`, signal);
+      } catch (error) {
+        if (signal.aborted || error instanceof SessionExpiredError) throw error;
+      }
+      if (user?.Policy?.IsAdministrator) {
+        try {
+          const folders = await api('/Library/VirtualFolders', signal);
+          if (Array.isArray(folders)) {
+            const libraries = folders.filter((x: any) => x?.ItemId).map((x: any) => ({ id: x.ItemId, name: x.Name }));
+            if (libraries.length) return libraries;
+          }
+        } catch (error) {
+          if (signal.aborted || error instanceof SessionExpiredError) throw error;
+        }
+      }
       const data = await api(`/Users/${session.userId}/Views`, signal);
-      return data.Items.map((x: any) => ({ id: x.Id, name: x.Name }));
+      return (data?.Items ?? []).map((x: any) => ({ id: x.Id, name: x.Name }));
+    },
+    async folders(parentId, query, signal) {
+      const q = new URLSearchParams({
+        UserId: session.userId,
+        ParentId: parentId,
+        IncludeItemTypes: 'Folder',
+        Recursive: 'false',
+        SortBy: 'SortName',
+        SortOrder: 'Ascending',
+        StartIndex: String(query.startIndex ?? 0),
+        Limit: String(query.limit ?? 50),
+        EnableTotalRecordCount: 'true',
+      });
+      const search = query.search?.trim();
+      if (search) q.set('SearchTerm', search);
+      const data = await api(`/Items?${q}`, signal);
+      const items = (data?.Items ?? []).filter((x: any) => x?.Id && typeof x.Name === 'string').map((x: any) => ({ id: x.Id, name: x.Name }));
+      return { items, total: Number.isFinite(data?.TotalRecordCount) ? data.TotalRecordCount : items.length };
     },
     async videos(library, signal) {
       const items: Video[] = [];
@@ -55,9 +90,10 @@ export function createJellyfinHost(session: Session, exit: () => void, onExpired
       while (true) {
         const q = new URLSearchParams({ UserId: session.userId, ParentId: library, Recursive: 'true', IncludeItemTypes: 'Movie,Episode,Video,MusicVideo', Fields: 'RunTimeTicks', StartIndex: String(index), Limit: '200', EnableTotalRecordCount: 'true' });
         const data = await api(`/Items?${q}`, signal);
-        items.push(...data.Items.filter((x: any) => x.RunTimeTicks > 0).map((x: any) => ({ id: x.Id, name: x.Name, series: x.SeriesName, duration: x.RunTimeTicks / ticks })));
-        index += data.Items.length;
-        if (!data.Items.length || index >= data.TotalRecordCount) break;
+        const page = data?.Items ?? [];
+        items.push(...page.filter((x: any) => x.RunTimeTicks > 0).map((x: any) => ({ id: x.Id, name: x.Name, series: x.SeriesName, duration: x.RunTimeTicks / ticks })));
+        index += page.length;
+        if (!page.length || (Number.isFinite(data?.TotalRecordCount) && index >= data.TotalRecordCount)) break;
       }
       return items;
     },

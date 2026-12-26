@@ -6,21 +6,28 @@ Choose a library, discover random moments across your videos, and open anything 
 
 ## Jellyfin plugin
 
-The first plugin release targets **Jellyfin Server 12.2** and the web client served by that server. It is a preview release; native TV and mobile clients have not been certified.
+The plugin targets **Jellyfin Server 12.2 and later 12.x releases** and the web client served by that server. It is a preview release; native TV and mobile clients have not been certified.
 
 The Shorts player fills the available content area beneath Jellyfin’s navigation. Cast details remain below the player.
 
-The plugin uses your current Jellyfin login. It does not ask for a password, require an administrator API key, or store a second authentication token. All library and playback requests use the current user's permissions.
+The plugin uses your current Jellyfin login. It does not ask for a password, require an administrator API key, or store a second authentication token. All library and playback requests use the current user's permissions. Administrator accounts can see and choose every server library; other accounts keep the library list their user policy allows.
 
 Install **Plugin Pages** and **File Transformation** builds compatible with Jellyfin 12.2, then install Shorts and restart Jellyfin. See [installation instructions](docs/INSTALL.md).
 
 Plugin repository URL:
 
 ```text
-https://raw.githubusercontent.com/cosmobits/jellyfin-plugin-shorts/main/manifest.json
+https://raw.githubusercontent.com/rmjsggal/jellyfin-plugin-shorts/main/manifest.json
 ```
 
-The catalog is populated automatically after a successful version-tag release. Downloadable packages are on the [releases page](https://github.com/cosmobits/jellyfin-plugin-shorts/releases).
+The catalog is populated automatically after a successful version-tag release. Downloadable packages are on the [releases page](https://github.com/rmjsggal/jellyfin-plugin-shorts/releases).
+
+## Changes in 0.2.0
+
+- **Dashboard settings page:** the configuration page now finds its mount element in the page DOM instead of relying on `document.currentScript`. It loads in the Jellyfin 12 dashboard and in the classic plugin page loader. A regression test covers script evaluation from a temporary `<head>` script.
+- **Administrator library list:** administrator accounts list all server libraries from Jellyfin's `/Library/VirtualFolders` endpoint using each library's `ItemId`. This includes libraries hidden from `/Users/{id}/Views` by a restricted `EnabledFolders` policy. Non-administrators still use `/Users/{id}/Views`, and a failed administrator lookup falls back to it.
+- **Folder picker for nested and home-video libraries:** after choosing a library, Settings shows a folder browser with breadcrumbs, folder search and paged loading. The whole library or a selected folder can be the feed source. This makes libraries that share a folder path with a parent library usable by selecting the folder inside the parent library.
+- **Clearer empty state:** when a source has no videos with a known runtime, the feed suggests choosing another library or a folder inside it.
 
 ## Preview settings
 
@@ -34,7 +41,9 @@ Each source-length range has its own maximum preview duration and moment length:
 | Over 10 to under 40 minutes | 40 seconds | 5 seconds |
 | 40 minutes and above | 60 seconds | 5 seconds |
 
-Videos shorter than their preview cap play in full as one continuous excerpt. Longer videos contribute nonoverlapping moments from different timeline regions, played in chronological order. Settings explains the resulting moment count before saving. In the plugin, choose a library and preview preferences under Dashboard → Plugins → Shorts. The standalone app keeps its Settings button. Use the Shorts icon in the Jellyfin header to open the feed.
+Videos shorter than their preview cap play in full as one continuous excerpt. Longer videos contribute nonoverlapping moments from different timeline regions, played in chronological order. Settings explains the resulting moment count before saving. In the plugin, choose a library, an optional folder and preview preferences under Dashboard → Plugins → Shorts. The standalone app keeps its Settings button. Use the Shorts icon in the Jellyfin header to open the feed.
+
+The folder picker starts at the chosen library's root. Open folders to browse deeper, use the breadcrumb to return to a parent folder or the library root, search folders at the current location, and load more folders when a library has large pages. The feed queries videos recursively inside the selected library or folder, so a folder picker selection works for libraries whose files live in a parent library's tree. The selected library and folder are stored with the browser-local preferences for that server and user.
 
 Settings are browser-local; the plugin scopes them to the server and user. The client does not report watched or resume progress. Verify this behavior with any additional playback-reporting plugins in your installation.
 
@@ -79,7 +88,7 @@ The standalone build is in `dist/`. The plugin frontend is embedded in `Jellyfin
 
 ## Automated releases
 
-GitHub Actions checks public-source hygiene, tests both frontend and plugin HTTP behavior, and builds both app modes on pushes and pull requests. A tag such as `v0.1.0` must match the C# project's version `0.1.0.0`.
+GitHub Actions checks public-source hygiene, tests both frontend and plugin HTTP behavior, and builds both app modes on pushes and pull requests. A tag such as `v0.2.0` must match the C# project's version `0.2.0.0`.
 
 Pushing the tag builds the ZIP, publishes a GitHub release with SHA-256 verification, then updates the Jellyfin `manifest.json` catalog. The workflow uses GitHub's built-in token, with no personal access token or home-server credentials. It does not install anything on a private server. Initial releases are marked as previews until real-server integration is validated.
 

@@ -1,5 +1,9 @@
 import type { Video, PreviewSettings } from '../core/preview';
 export interface Library { id: string; name: string }
+export interface Folder { id: string; name: string }
+export interface FolderQuery { startIndex?: number; limit?: number; search?: string }
+export interface FolderPage { items: Folder[]; total: number }
+export interface Selection { libraryId?: string; folderId?: string; folderName?: string }
 export interface StreamQuality { bitrate?: number; adaptive: boolean }
 export interface PlaybackInfo {
   method?: 'Original' | 'Direct stream' | 'Transcoding';
@@ -13,6 +17,7 @@ export interface ShortsHost {
   details?(id: string, signal: AbortSignal): Promise<VideoDetails>;
   setFavorite?(id: string, favorite: boolean): Promise<boolean>;
   libraries(signal: AbortSignal): Promise<Library[]>;
+  folders(parentId: string, query: FolderQuery, signal: AbortSignal): Promise<FolderPage>;
   videos(library: string, signal: AbortSignal): Promise<Video[]>;
   stream(video: Video, start: number, signal: AbortSignal, quality?: StreamQuality): Promise<Stream>;
   openVideo(video: Video): void;
@@ -21,6 +26,8 @@ export interface ShortsHost {
   previewSettings?: PreviewSettings;
   settingsPage?: boolean;
   libraryId?: string;
+  folderId?: string;
+  folderName?: string;
   artwork?(video: Video): string;
-  savePreviewSettings?(settings: PreviewSettings): void;
+  savePreviewSettings?(settings: PreviewSettings, selection?: Selection): void;
 }

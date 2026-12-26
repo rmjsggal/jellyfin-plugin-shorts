@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Jellyfin Server 12.2 with its server-hosted Jellyfin Web client.
+- Jellyfin Server 12.2 or a later 12.x release with its server-hosted Jellyfin Web client.
 - File Transformation compatible with Jellyfin 12.2.
 - Plugin Pages compatible with Jellyfin 12.2.
 
@@ -21,12 +21,12 @@ Use the builds targeting `12.2.0.0`. This release uses Plugin Pages' registratio
 3. Add the Shorts repository:
 
    ```text
-   https://raw.githubusercontent.com/cosmobits/jellyfin-plugin-shorts/main/manifest.json
+   https://raw.githubusercontent.com/rmjsggal/jellyfin-plugin-shorts/main/manifest.json
    ```
 
 4. Install Shorts from the catalog and restart Jellyfin.
 5. Refresh Jellyfin Web and select Shorts from the navigation menu's plugin entries.
-6. Open Dashboard → Plugins → Shorts to choose a library and preview preferences. Shorts also appears in the dashboard’s Plugins section. A Shorts icon in the Jellyfin header opens the feed.
+6. Open Dashboard → Plugins → Shorts to choose a library, an optional folder and preview preferences. Shorts also appears in the dashboard’s Plugins section. A Shorts icon in the Jellyfin header opens the feed.
 
 The Shorts catalog is empty until the first release workflow publishes its ZIP successfully. Releases are previews pending real-server testing.
 
@@ -43,6 +43,8 @@ Do not put the ZIP itself into the plugin directory. The release ZIP includes th
 
 - **Missing menu entry:** confirm all three plugins loaded, run the “Register Shorts page” scheduled task, refresh Jellyfin Web, and inspect the server log for the registration message.
 - **Page does not load:** verify that Plugin Pages and File Transformation target your server's ABI. Browser caches may require a refresh after upgrades.
+- **Empty feed for a home-video or nested library:** if a library shares its folder with another library, Jellyfin can report no items for the nested library. In Settings, choose the parent library and select the folder from the folder picker.
+- **Missing library in Settings:** administrators see all server libraries; other users see the libraries their policy allows. If an administrator still sees a shorter list, confirm the account has the Administrator role and refresh Jellyfin Web.
 - **Playback cannot start:** check the user's playback/transcoding permissions and the server's supported encoding configuration. Test the original item through normal Jellyfin playback.
 - **Repeated moments or incorrect seek position:** report the source format, playback method and browser version. Do not attach access tokens, stream URLs containing credentials, private server addresses, or unredacted logs.
 - **Leaving Shorts:** “Back to Jellyfin” returns to the home page; it does not sign you out of Jellyfin.

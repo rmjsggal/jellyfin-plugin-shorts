@@ -4,9 +4,9 @@
     "name": "Shorts",
     "overview": "A swipeable video preview feed for Jellyfin Web.",
     "description": "Discover random moments from your libraries. Requires Plugin Pages and File Transformation for Jellyfin 12.2.",
-    "owner": "cosmobits",
+    "owner": "rmjsggal",
     "category": "General",
-    "imageUrl": "https://raw.githubusercontent.com/cosmobits/jellyfin-plugin-shorts/main/assets/shorts-icon.png",
+    "imageUrl": "https://raw.githubusercontent.com/rmjsggal/jellyfin-plugin-shorts/main/assets/shorts-icon.png",
     "versions": [
       {
         "version": "0.1.11.0",

@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 import pathlib
 import re
 import xml.etree.ElementTree as ET
@@ -11,7 +12,8 @@ from datetime import datetime, timezone
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 GUID = 'c7c09a75-f1ae-42b5-afd2-6b770ab7301a'
-REPOSITORY = 'cosmobits/jellyfin-plugin-shorts'
+REPOSITORY = os.environ.get('GITHUB_REPOSITORY', 'rmjsggal/jellyfin-plugin-shorts')
+OWNER = REPOSITORY.split('/', 1)[0]
 ICON_NAME = 'shorts-icon.png'
 ICON_URL = f'https://raw.githubusercontent.com/{REPOSITORY}/main/assets/{ICON_NAME}'
 
@@ -58,7 +60,7 @@ def main():
     if not icon.is_file():
         raise SystemExit('Plugin icon is missing')
     metadata={'guid':GUID,'name':'Shorts','version':release_version,'targetAbi':'12.2.0.0',
-              'owner':'cosmobits','imagePath':ICON_NAME,'autoUpdate':True,'assemblies':[assembly.name]}
+              'owner':OWNER,'imagePath':ICON_NAME,'autoUpdate':True,'assemblies':[assembly.name]}
     with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED) as package:
         # Explicit allowlist: never ship credentials, logs, source paths, PDBs or build caches.
         for source,name in [(assembly,assembly.name),(ROOT/'LICENSE','LICENSE'),(ROOT/'docs/INSTALL.md','INSTALL.md'),(icon,ICON_NAME)]:
@@ -75,12 +77,12 @@ def main():
     (output/(archive.name+'.sha256')).write_text(checksum+'  '+archive.name+'\n')
     entry=[{'guid':GUID,'name':'Shorts','overview':'A swipeable video preview feed for Jellyfin Web.',
             'description':'Discover random moments from your libraries. Requires Plugin Pages and File Transformation for Jellyfin 12.2.',
-            'owner':'cosmobits','category':'General','imageUrl':ICON_URL,'versions':[{
+            'owner':OWNER,'category':'General','imageUrl':ICON_URL,'versions':[{
               'version':release_version,'targetAbi':'12.2.0.0',
               'sourceUrl':f'https://github.com/{REPOSITORY}/releases/download/{tag}/{archive.name}',
               'checksum':hashlib.md5(data,usedforsecurity=False).hexdigest().upper(),
               'timestamp':datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-              'changelog':'Show the selected streaming quality, add more adaptive and fixed bitrate options, and fix missed control taps after swiping.',
+              'changelog':'Fix the Jellyfin 12 dashboard settings page, list all server libraries for administrators, and add a folder picker for nested and home-video libraries.',
               'dependencies':['5b6550fa-a014-4f4c-8a2c-59a43680ac6d','5e87cc92-571a-4d8d-8d98-d2d4147f9f90']
             }]}]
     (output/'release-manifest.json').write_text(json.dumps(entry,indent=2)+'\n')
