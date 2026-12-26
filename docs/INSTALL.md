@@ -29,6 +29,7 @@ Use the builds targeting `12.2.0.0`. This release uses Plugin Pages' registratio
 6. Open Dashboard → Plugins → Shorts to choose a library, an optional folder and preview preferences. Turn on **Play whole videos (no preview moments)** to play each video from start to finish. Shorts also appears in the dashboard’s Plugins section. A Shorts icon in the Jellyfin header opens the feed.
 7. To restrict who can use Shorts, open **Who can use Shorts** on the same settings page, turn off **All users can use Shorts**, select the allowed users and click **Save access**. Users who are not allowed do not see the header button or Plugin Pages entry, and `/Shorts/Page` returns 403. Refresh Jellyfin Web after changing access.
 8. Each user row also has a library selector and an optional folder picker. Leave it on **User's own choice** to use that user's browser-local selection, or assign a library/folder stored on the server. The admin must also allow the chosen library for that user in Jellyfin's user library access settings.
+9. Allowed users can also choose their own library/folder and preview options from the **Settings** button inside the Shorts feed. Saving stores the choice for that user on the server (and in the browser), and the user needs Jellyfin access to the chosen library. Admins can still preset or override a user's source from the plugin settings page.
 
 The Shorts catalog is empty until the first release workflow publishes its ZIP successfully. Releases are previews pending real-server testing.
 

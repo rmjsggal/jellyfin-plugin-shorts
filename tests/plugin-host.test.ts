@@ -182,6 +182,7 @@ it('loads and saves access configuration, sources and lists users',async()=>{
     const value=String(url);
     if(value.endsWith('/Shorts/AccessConfig')&&init?.method==='POST') return new Response(JSON.stringify({allowAllUsers:false,allowedUserIds:['abc'],sources:[{userId:'u1',libraryId:'lib',folderId:'f',folderName:'Folder'}]}));
     if(value.endsWith('/Shorts/AccessConfig')) return new Response(JSON.stringify({allowAllUsers:true,allowedUserIds:[],sources:[{userId:'u1',libraryId:'lib',folderId:'',folderName:''}]}));
+    if(value.endsWith('/Shorts/UserSource')&&init?.method==='POST') return new Response(JSON.stringify({source:{libraryId:'lib',folderId:'f',folderName:'Folder'}}));
     if(value.endsWith('/Shorts/Access')) return new Response(JSON.stringify({allowed:true,source:{libraryId:'lib',folderId:'f',folderName:'Folder'}}));
     if(value.endsWith('/Users')) return new Response(JSON.stringify([{Id:'u1',Name:'Alice',Policy:{IsAdministrator:false}},{Id:'u2',Name:'Admin',Policy:{IsAdministrator:true}}]));
     throw new Error(`Unexpected request: ${value}`);
@@ -193,6 +194,7 @@ it('loads and saves access configuration, sources and lists users',async()=>{
   await expect(host.saveAccessConfig!({allowAllUsers:false,allowedUserIds:['abc'],sources:[{userId:'u1',libraryId:'lib',folderId:'f',folderName:'Folder'}]},signal)).resolves.toEqual({allowAllUsers:false,allowedUserIds:['abc'],sources:[{userId:'u1',libraryId:'lib',folderId:'f',folderName:'Folder'}]});
   await expect(host.users!(signal)).resolves.toEqual([{id:'u1',name:'Alice',isAdministrator:false},{id:'u2',name:'Admin',isAdministrator:true}]);
   await expect(host.userSource!(signal)).resolves.toEqual({libraryId:'lib',folderId:'f',folderName:'Folder'});
+  await expect(host.saveUserSource!({libraryId:'lib',folderId:'f',folderName:'Folder'},signal)).resolves.toEqual({libraryId:'lib',folderId:'f',folderName:'Folder'});
 });
 it('normalizes camelCase and PascalCase access sources',()=>{
   expect(normalizeSources([{UserId:'u1',LibraryId:'lib',FolderId:'folder',FolderName:'Trips'}])).toEqual([{userId:'u1',libraryId:'lib',folderId:'folder',folderName:'Trips'}]);

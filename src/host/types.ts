@@ -26,6 +26,7 @@ export interface ShortsHost {
   saveAccessConfig?(config: AccessConfig, signal: AbortSignal): Promise<AccessConfig>;
   users?(signal: AbortSignal): Promise<JellyfinUser[]>;
   userSource?(signal: AbortSignal): Promise<UserSourceSelection | null>;
+  saveUserSource?(selection: UserSourceSelection, signal: AbortSignal): Promise<UserSourceSelection | null>;
   videos(library: string, signal: AbortSignal): Promise<Video[]>;
   stream(video: Video, start: number, signal: AbortSignal, quality?: StreamQuality): Promise<Stream>;
   openVideo(video: Video): void;

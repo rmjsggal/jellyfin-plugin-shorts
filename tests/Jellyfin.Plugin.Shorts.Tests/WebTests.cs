@@ -203,6 +203,80 @@ public sealed class WebTests
         Assert.Equal(HttpStatusCode.OK, (await apiKeyClient.GetAsync("/Shorts/AccessConfig")).StatusCode);
     }
 
+    [Fact]
+    public async Task UserSourceEndpointUpsertsAndClearsForAllowedUser()
+    {
+        var admin = Guid.NewGuid();
+        var user = Guid.NewGuid();
+        var library = Guid.NewGuid();
+        var folder = Guid.NewGuid();
+        var users = new FakeUserManager((admin, "Admin", true), (user, "Viewer", false));
+        var config = new PluginConfiguration { AllowAllUsers = false, AllowedUserIds = [user.ToString("D")] };
+        await using var server = await Server(config, users);
+        using var client = server.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Test-User", user.ToString("N"));
+
+        var payload = JsonSerializer.Serialize(new { libraryId = library.ToString("B"), folderId = folder.ToString("D"), folderName = "  Trips  " });
+        var saved = await client.PostAsync("/Shorts/UserSource", new StringContent(payload, Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        using (var json = JsonDocument.Parse(await saved.Content.ReadAsStringAsync()))
+        {
+            var source = json.RootElement.GetProperty("source");
+            Assert.Equal(["libraryId", "folderId", "folderName"], source.EnumerateObject().Select(property => property.Name).ToArray());
+            Assert.Equal(library.ToString("N"), source.GetProperty("libraryId").GetString());
+            Assert.Equal(folder.ToString("N"), source.GetProperty("folderId").GetString());
+            Assert.Equal("Trips", source.GetProperty("folderName").GetString());
+        }
+
+        var access = await client.GetAsync("/Shorts/Access");
+        using (var json = JsonDocument.Parse(await access.Content.ReadAsStringAsync()))
+        {
+            Assert.True(json.RootElement.GetProperty("allowed").GetBoolean());
+            var source = json.RootElement.GetProperty("source");
+            Assert.Equal(library.ToString("N"), source.GetProperty("libraryId").GetString());
+            Assert.Equal(folder.ToString("N"), source.GetProperty("folderId").GetString());
+            Assert.Equal("Trips", source.GetProperty("folderName").GetString());
+        }
+
+        using var adminClient = server.GetTestClient();
+        adminClient.DefaultRequestHeaders.Add("X-Test-User", admin.ToString("N"));
+        var adminConfig = await adminClient.GetAsync("/Shorts/AccessConfig");
+        using (var json = JsonDocument.Parse(await adminConfig.Content.ReadAsStringAsync()))
+        {
+            var sources = json.RootElement.GetProperty("sources").EnumerateArray().ToArray();
+            Assert.Single(sources);
+            Assert.Equal(user.ToString("N"), sources[0].GetProperty("userId").GetString());
+            Assert.Equal(library.ToString("N"), sources[0].GetProperty("libraryId").GetString());
+            Assert.Equal(folder.ToString("N"), sources[0].GetProperty("folderId").GetString());
+            Assert.Equal("Trips", sources[0].GetProperty("folderName").GetString());
+        }
+
+        var clearPayload = JsonSerializer.Serialize(new { libraryId = "", folderId = folder.ToString("N"), folderName = "ignored" });
+        var cleared = await client.PostAsync("/Shorts/UserSource", new StringContent(clearPayload, Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.OK, cleared.StatusCode);
+        using (var json = JsonDocument.Parse(await cleared.Content.ReadAsStringAsync()))
+            Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("source").ValueKind);
+
+        var accessAfterClear = await client.GetAsync("/Shorts/Access");
+        using (var json = JsonDocument.Parse(await accessAfterClear.Content.ReadAsStringAsync()))
+            Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("source").ValueKind);
+    }
+
+    [Fact]
+    public async Task UserSourceEndpointDeniesDisallowedUser()
+    {
+        var allowed = Guid.NewGuid();
+        var denied = Guid.NewGuid();
+        var library = Guid.NewGuid();
+        var config = new PluginConfiguration { AllowAllUsers = false, AllowedUserIds = [allowed.ToString("N")] };
+        await using var server = await Server(config);
+        using var deniedClient = server.GetTestClient();
+        deniedClient.DefaultRequestHeaders.Add("X-Test-User", denied.ToString("N"));
+        var payload = JsonSerializer.Serialize(new { libraryId = library.ToString("N"), folderId = "", folderName = "" });
+        var response = await deniedClient.PostAsync("/Shorts/UserSource", new StringContent(payload, Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
     [Theory]
     [InlineData("shorts.js", "javascript")]
     [InlineData("shorts.css", "css")]

@@ -28,8 +28,16 @@ export function normalizeSources(value: unknown) {
     })
     .filter((x): x is { userId: string; libraryId: string; folderId: string; folderName: string } => x !== null);
 }
+export function normalizeSourceSelection(value: any) {
+  if (!value || typeof value.libraryId !== 'string' || !value.libraryId) return null;
+  return {
+    libraryId: value.libraryId,
+    folderId: typeof value.folderId === 'string' && value.folderId ? value.folderId : undefined,
+    folderName: typeof value.folderName === 'string' && value.folderName ? value.folderName : undefined,
+  };
+}
 function authorization(device: string, token?: string) {
-  return `MediaBrowser Client="Jellyfin Shorts", Device="Browser", DeviceId="${device}", Version="0.2.5"${token ? `, Token="${token}"` : ''}`;
+  return `MediaBrowser Client="Jellyfin Shorts", Device="Browser", DeviceId="${device}", Version="0.2.6"${token ? `, Token="${token}"` : ''}`;
 }
 export function normalizeServer(input: string) {
   const u = new URL(input);
@@ -134,13 +142,14 @@ export function createJellyfinHost(session: Session, exit: () => void, onExpired
     },
     async userSource(signal) {
       const data = await api('/Shorts/Access', signal);
-      const source = data?.source;
-      if (!source || typeof source.libraryId !== 'string' || !source.libraryId) return null;
-      return {
-        libraryId: source.libraryId,
-        folderId: typeof source.folderId === 'string' && source.folderId ? source.folderId : undefined,
-        folderName: typeof source.folderName === 'string' && source.folderName ? source.folderName : undefined,
-      };
+      return normalizeSourceSelection(data?.source);
+    },
+    async saveUserSource(selection, signal) {
+      const data = await api('/Shorts/UserSource', signal, {
+        method: 'POST',
+        body: JSON.stringify({ libraryId: selection.libraryId, folderId: selection.folderId ?? '', folderName: selection.folderName ?? '' }),
+      });
+      return normalizeSourceSelection(data?.source);
     },
     async videos(library, signal) {
       const items: Video[] = [];

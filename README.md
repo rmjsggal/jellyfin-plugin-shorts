@@ -22,6 +22,10 @@ https://raw.githubusercontent.com/rmjsggal/jellyfin-plugin-shorts/main/manifest.
 
 The catalog is populated automatically after a successful version-tag release. Downloadable packages are on the [releases page](https://github.com/rmjsggal/jellyfin-plugin-shorts/releases).
 
+## Changes in 0.2.6
+
+- **Users can choose their own library and folder:** in plugin mode the Shorts feed now has a **Settings** button that opens the same preview settings dialog used by the standalone app. Saving stores the library/folder and preview options for that user on the server via `POST /Shorts/UserSource`, with a browser-local copy as fallback. Users still need Jellyfin access to the chosen library. Admins can continue to preset or override each user's source in **Dashboard → Plugins → Shorts → Settings**.
+
 ## Changes in 0.2.5
 
 - **Access configuration source keys:** `/Shorts/AccessConfig` now returns source entries with camelCase keys (`userId`, `libraryId`, `folderId`, `folderName`), and the client accepts both camelCase and PascalCase keys. Per-user library and folder selections now survive reloads and saves.
@@ -110,7 +114,7 @@ The standalone build is in `dist/`. The plugin frontend is embedded in `Jellyfin
 
 ## Automated releases
 
-GitHub Actions checks public-source hygiene, tests both frontend and plugin HTTP behavior, and builds both app modes on pushes and pull requests. A tag such as `v0.2.5` must match the C# project's version `0.2.5.0`.
+GitHub Actions checks public-source hygiene, tests both frontend and plugin HTTP behavior, and builds both app modes on pushes and pull requests. A tag such as `v0.2.6` must match the C# project's version `0.2.6.0`.
 
 Pushing the tag builds the ZIP, publishes a GitHub release with SHA-256 verification, then updates the Jellyfin `manifest.json` catalog. The workflow uses GitHub's built-in token, with no personal access token or home-server credentials. It does not install anything on a private server. Initial releases are marked as previews until real-server integration is validated.
 

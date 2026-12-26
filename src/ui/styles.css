@@ -85,3 +85,4 @@
 .shorts-access-folder{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}
 .shorts-access-folder .shorts-folder-browser{flex-basis:100%}
 .shorts-folder-browser input[type="search"]{width:100%;box-sizing:border-box;margin:0 0 10px!important}
+.shorts-save-notice{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:30;margin:0;padding:8px 14px;border-radius:999px;background:#1f2a30;color:#f4f7f8;font-size:13px;box-shadow:0 4px 18px rgba(0,0,0,.35)}

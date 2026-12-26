@@ -13,6 +13,13 @@ public sealed class AccessConfigRequest
     public List<UserSourceConfig>? Sources { get; set; }
 }
 
+public sealed class UserSourceRequest
+{
+    public string? LibraryId { get; set; }
+    public string? FolderId { get; set; }
+    public string? FolderName { get; set; }
+}
+
 [ApiController]
 [Route("Shorts")]
 public sealed class ShortsController(IUserManager userManager) : ControllerBase
@@ -81,6 +88,35 @@ public sealed class ShortsController(IUserManager userManager) : ControllerBase
                 folderId = source.FolderId,
                 folderName = source.FolderName
             }).ToArray()
+        });
+    }
+
+    [Authorize]
+    [HttpPost("UserSource")]
+    public IActionResult SetUserSource([FromBody] UserSourceRequest request)
+    {
+        var config = CurrentConfiguration();
+        var userId = AccessRules.NormalizeUserId(CurrentUserId());
+        if (userId.Length == 0 || !AccessRules.IsAllowed(config, userId)) return StatusCode(StatusCodes.Status403Forbidden);
+        var plugin = Plugin.Instance;
+        if (plugin is null) return StatusCode(StatusCodes.Status503ServiceUnavailable);
+        var libraryId = AccessRules.NormalizeUserId(request.LibraryId);
+        var folderId = AccessRules.NormalizeUserId(request.FolderId);
+        var folderName = request.FolderName?.Trim() ?? string.Empty;
+        var sources = AccessRules.NormalizeSources(config.UserSources)
+            .Where(source => !string.Equals(source.UserId, userId, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        UserSourceConfig? saved = null;
+        if (libraryId.Length > 0)
+        {
+            saved = new UserSourceConfig { UserId = userId, LibraryId = libraryId, FolderId = folderId, FolderName = folderName };
+            sources.Add(saved);
+        }
+        config.UserSources = sources;
+        plugin.SaveConfiguration(config);
+        return Ok(new
+        {
+            source = saved is null ? null : new { libraryId = saved.LibraryId, folderId = saved.FolderId, folderName = saved.FolderName }
         });
     }
 
