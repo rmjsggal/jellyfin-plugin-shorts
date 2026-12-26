@@ -1,6 +1,6 @@
 import { normalizeLimits, normalizeQuality, type AutoLimits, type Quality } from './quality';
 export interface Excerpt { start: number; duration: number }
-export interface Video { id: string; name: string; duration: number; series?: string }
+export interface Video { id: string; name: string; duration: number; series?: string; dateCreated?: string }
 export interface Preview { video: Video; excerpts: Excerpt[] }
 export type DurationBands = [number, number, number, number, number];
 export interface PreviewSettings extends AutoLimits { maxDurations: DurationBands; excerptDurations: DurationBands; startMuted?: boolean; preloadNext?: boolean; wholeVideos?: boolean; aspectRatio?: string; quality?: Quality }

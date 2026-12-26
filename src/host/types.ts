@@ -1,4 +1,5 @@
 import type { Video, PreviewSettings } from '../core/preview';
+export type { Video } from '../core/preview';
 export interface Library { id: string; name: string }
 export interface Folder { id: string; name: string }
 export interface FolderQuery { startIndex?: number; limit?: number; search?: string }

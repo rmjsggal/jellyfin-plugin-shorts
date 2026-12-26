@@ -95,14 +95,14 @@ it('queries videos recursively from a selected folder with runtime fields',async
     expect(parsed.searchParams.get('ParentId')).toBe('selected-folder');
     expect(parsed.searchParams.get('Recursive')).toBe('true');
     expect(parsed.searchParams.get('IncludeItemTypes')).toBe('Movie,Episode,Video,MusicVideo');
-    expect(parsed.searchParams.get('Fields')).toBe('RunTimeTicks');
-    return new Response(JSON.stringify({Items:[{Id:'video',Name:'Clip',RunTimeTicks:50_000_000},{Id:'unknown',Name:'Unknown runtime'}],TotalRecordCount:2}));
+    expect(parsed.searchParams.get('Fields')).toBe('RunTimeTicks,DateCreated');
+    return new Response(JSON.stringify({Items:[{Id:'video',Name:'Clip',RunTimeTicks:50_000_000,DateCreated:'2024-05-01T10:00:00Z'},{Id:'unknown',Name:'Unknown runtime'}],TotalRecordCount:2}));
   });
   vi.stubGlobal('fetch',fetchMock);
   const host=createJellyfinHost({server:'https://example.test',token:'test',userId:'user',deviceId:'device'},()=>{});
   const items=await host.videos('selected-folder',new AbortController().signal);
   expect(items).toHaveLength(1);
-  expect(items[0]).toMatchObject({id:'video',name:'Clip',duration:5});
+  expect(items[0]).toMatchObject({id:'video',name:'Clip',duration:5,dateCreated:'2024-05-01T10:00:00Z'});
 });
 it('walks folders non-recursively when the recursive query returns no videos',async()=>{
   const requests: URL[]=[];
@@ -113,7 +113,7 @@ it('walks folders non-recursively when the recursive query returns no videos',as
     const start=Number(parsed.searchParams.get('StartIndex'));
     if(parsed.searchParams.get('Recursive')==='true') return new Response(JSON.stringify({Items:[],TotalRecordCount:0}));
     expect(parsed.searchParams.get('IncludeItemTypes')).toBe('Folder,Video,Movie,Episode,MusicVideo');
-    expect(parsed.searchParams.get('Fields')).toBe('RunTimeTicks');
+    expect(parsed.searchParams.get('Fields')).toBe('RunTimeTicks,DateCreated');
     expect(parsed.searchParams.get('Limit')).toBe('200');
     if(parent==='library') return new Response(JSON.stringify({Items:[{Id:'a',Name:'A',Type:'Folder'},{Id:'b',Name:'B',Type:'Folder'}],TotalRecordCount:2}));
     if(parent==='a'&&start===0) return new Response(JSON.stringify({Items:[{Id:'a-child',Name:'Child',Type:'Folder'},{Id:'v1',Name:'One',Type:'Video',RunTimeTicks:10_000_000}],TotalRecordCount:3}));

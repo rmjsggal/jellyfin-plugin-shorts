@@ -37,7 +37,7 @@ export function normalizeSourceSelection(value: any) {
   };
 }
 function authorization(device: string, token?: string) {
-  return `MediaBrowser Client="Jellyfin Shorts", Device="Browser", DeviceId="${device}", Version="0.2.6"${token ? `, Token="${token}"` : ''}`;
+  return `MediaBrowser Client="Jellyfin Shorts", Device="Browser", DeviceId="${device}", Version="0.2.7"${token ? `, Token="${token}"` : ''}`;
 }
 export function normalizeServer(input: string) {
   const u = new URL(input);
@@ -157,11 +157,11 @@ export function createJellyfinHost(session: Session, exit: () => void, onExpired
       // Fetch in bounded pages so large libraries do not require one huge response.
       while (true) {
         throwIfAborted(signal);
-        const q = new URLSearchParams({ UserId: session.userId, ParentId: library, Recursive: 'true', IncludeItemTypes: 'Movie,Episode,Video,MusicVideo', Fields: 'RunTimeTicks', StartIndex: String(index), Limit: '200', EnableTotalRecordCount: 'true' });
+        const q = new URLSearchParams({ UserId: session.userId, ParentId: library, Recursive: 'true', IncludeItemTypes: 'Movie,Episode,Video,MusicVideo', Fields: 'RunTimeTicks,DateCreated', StartIndex: String(index), Limit: '200', EnableTotalRecordCount: 'true' });
         const data = await api(`/Items?${q}`, signal);
         throwIfAborted(signal);
         const page = data?.Items ?? [];
-        items.push(...page.filter((x: any) => x.RunTimeTicks > 0).map((x: any) => ({ id: x.Id, name: x.Name, series: x.SeriesName, duration: x.RunTimeTicks / ticks })));
+        items.push(...page.filter((x: any) => x.RunTimeTicks > 0).map((x: any) => ({ id: x.Id, name: x.Name, series: x.SeriesName, dateCreated: typeof x.DateCreated === 'string' ? x.DateCreated : undefined, duration: x.RunTimeTicks / ticks })));
         index += page.length;
         if (!page.length || (Number.isFinite(data?.TotalRecordCount) && index >= data.TotalRecordCount)) break;
       }
@@ -177,14 +177,14 @@ export function createJellyfinHost(session: Session, exit: () => void, onExpired
         let start = 0;
         while (pages < maxFallbackPages && items.length < maxFallbackVideos) {
           throwIfAborted(signal);
-          const q = new URLSearchParams({ UserId: session.userId, ParentId: parentId, Recursive: 'false', IncludeItemTypes: 'Folder,Video,Movie,Episode,MusicVideo', Fields: 'RunTimeTicks', StartIndex: String(start), Limit: String(fallbackPageSize), EnableTotalRecordCount: 'true' });
+          const q = new URLSearchParams({ UserId: session.userId, ParentId: parentId, Recursive: 'false', IncludeItemTypes: 'Folder,Video,Movie,Episode,MusicVideo', Fields: 'RunTimeTicks,DateCreated', StartIndex: String(start), Limit: String(fallbackPageSize), EnableTotalRecordCount: 'true' });
           pages++;
           const data = await api(`/Items?${q}`, signal);
           throwIfAborted(signal);
           const page = data?.Items ?? [];
           for (const x of page) {
             if (videoTypes.has(x?.Type) && x.RunTimeTicks > 0) {
-              items.push({ id: x.Id, name: x.Name, series: x.SeriesName, duration: x.RunTimeTicks / ticks });
+              items.push({ id: x.Id, name: x.Name, series: x.SeriesName, dateCreated: typeof x.DateCreated === 'string' ? x.DateCreated : undefined, duration: x.RunTimeTicks / ticks });
               if (items.length >= maxFallbackVideos) break;
             } else if (x?.Type === 'Folder' && x.Id && !visited.has(x.Id)) {
               visited.add(x.Id);
