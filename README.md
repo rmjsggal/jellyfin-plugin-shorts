@@ -22,6 +22,10 @@ https://raw.githubusercontent.com/rmjsggal/jellyfin-plugin-shorts/main/manifest.
 
 The catalog is populated automatically after a successful version-tag release. Downloadable packages are on the [releases page](https://github.com/rmjsggal/jellyfin-plugin-shorts/releases).
 
+## Changes in 0.2.4
+
+- **Per-user library and folder selection:** the admin **Who can use Shorts** section now shows every Jellyfin user with a library selector and an optional folder picker. Choose **User's own choice** to keep the user's browser-local selection, or assign a library and optional folder stored in the plugin configuration. The feed consults `/Shorts/Access` before loading videos and uses the assigned source when present. Administrators must also allow the chosen library for that user in Jellyfin. The feed's own Settings dialog still works as a local override.
+
 ## Changes in 0.2.3
 
 - **Per-user access control:** Dashboard → Plugins → Shorts now includes **Who can use Shorts**. By default all users can use Shorts. Turn off **All users can use Shorts**, select the allowed Jellyfin users and save. The server enforces access on `/Shorts/Page` and reports the current user's permission through `/Shorts/Access`; the header button and Plugin Pages sidebar entry are hidden for users who are not allowed. API-key requests remain allowed.
@@ -102,7 +106,7 @@ The standalone build is in `dist/`. The plugin frontend is embedded in `Jellyfin
 
 ## Automated releases
 
-GitHub Actions checks public-source hygiene, tests both frontend and plugin HTTP behavior, and builds both app modes on pushes and pull requests. A tag such as `v0.2.3` must match the C# project's version `0.2.3.0`.
+GitHub Actions checks public-source hygiene, tests both frontend and plugin HTTP behavior, and builds both app modes on pushes and pull requests. A tag such as `v0.2.4` must match the C# project's version `0.2.4.0`.
 
 Pushing the tag builds the ZIP, publishes a GitHub release with SHA-256 verification, then updates the Jellyfin `manifest.json` catalog. The workflow uses GitHub's built-in token, with no personal access token or home-server credentials. It does not install anything on a private server. Initial releases are marked as previews until real-server integration is validated.
 

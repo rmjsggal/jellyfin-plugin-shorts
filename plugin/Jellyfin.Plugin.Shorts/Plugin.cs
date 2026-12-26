@@ -5,10 +5,19 @@ using MediaBrowser.Model.Serialization;
 
 namespace Jellyfin.Plugin.Shorts;
 
+public sealed class UserSourceConfig
+{
+    public string UserId { get; set; } = string.Empty;
+    public string LibraryId { get; set; } = string.Empty;
+    public string FolderId { get; set; } = string.Empty;
+    public string FolderName { get; set; } = string.Empty;
+}
+
 public sealed class PluginConfiguration : BasePluginConfiguration
 {
     public bool AllowAllUsers { get; set; } = true;
     public List<string> AllowedUserIds { get; set; } = new();
+    public List<UserSourceConfig> UserSources { get; set; } = new();
 }
 
 public static class AccessRules
@@ -22,6 +31,29 @@ public static class AccessRules
             .Where(id => id.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
+
+    public static List<UserSourceConfig> NormalizeSources(IEnumerable<UserSourceConfig>? sources) =>
+        (sources ?? [])
+            .Where(source => source is not null)
+            .Select(source => new UserSourceConfig
+            {
+                UserId = NormalizeUserId(source.UserId),
+                LibraryId = NormalizeUserId(source.LibraryId),
+                FolderId = NormalizeUserId(source.FolderId),
+                FolderName = source.FolderName?.Trim() ?? string.Empty,
+            })
+            .Where(source => source.UserId.Length > 0 && source.LibraryId.Length > 0)
+            .GroupBy(source => source.UserId, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.Last())
+            .ToList();
+
+    public static UserSourceConfig? FindSource(PluginConfiguration configuration, string? userId)
+    {
+        var normalized = NormalizeUserId(userId);
+        if (normalized.Length == 0) return null;
+        return NormalizeSources(configuration.UserSources)
+            .FirstOrDefault(source => string.Equals(source.UserId, normalized, StringComparison.OrdinalIgnoreCase));
+    }
 
     public static bool IsAllowed(PluginConfiguration configuration, string? userId)
     {

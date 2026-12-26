@@ -21,6 +21,7 @@ export function Shorts({ host }: { host: ShortsHost }) {
   const [libraries, setLibraries] = useState<Library[]>([]);
   const [library, setLibrary] = useState('');
   const [folder, setFolder] = useState<Folder | undefined>(() => host.folderId ? { id: host.folderId, name: host.folderName || 'Selected folder' } : undefined);
+  const [sourceReady, setSourceReady] = useState(!host.userSource);
   const source = folder?.id || library;
   const [videos, setVideos] = useState<Video[]>([]);
   const [history, setHistory] = useState<Preview[]>([]);
@@ -61,9 +62,27 @@ export function Shorts({ host }: { host: ShortsHost }) {
     window.addEventListener('resize', fitViewport);
     return () => { observer.disconnect(); window.removeEventListener('resize', fitViewport); };
   }, [host]);
-  useEffect(() => { const c = new AbortController(); host.libraries(c.signal).then(x => { setLibraries(x); const savedLibrary = x.find(l => l.id === host.libraryId)?.id; setLibrary(savedLibrary ?? x[0]?.id ?? ''); if (!savedLibrary) setFolder(undefined); if (!x.length) setLoading(false); }).catch(e => { if (!c.signal.aborted) { setError(e.message); setLoading(false); } }); return () => c.abort(); }, [host]);
   useEffect(() => {
-    if (!source) return;
+    const c = new AbortController();
+    const assigned = host.userSource ? host.userSource(c.signal).catch(() => null) : Promise.resolve(null);
+    Promise.all([host.libraries(c.signal), assigned]).then(([x, serverSource]) => {
+      if (c.signal.aborted) return;
+      setLibraries(x);
+      if (serverSource) {
+        setLibrary(serverSource.libraryId);
+        setFolder(serverSource.folderId ? { id: serverSource.folderId, name: serverSource.folderName || 'Selected folder' } : undefined);
+      } else {
+        const savedLibrary = x.find(l => l.id === host.libraryId)?.id;
+        setLibrary(savedLibrary ?? x[0]?.id ?? '');
+        if (!savedLibrary) setFolder(undefined);
+      }
+      setSourceReady(true);
+      if (!x.length) setLoading(false);
+    }).catch(e => { if (!c.signal.aborted) { setError(e.message); setLoading(false); setSourceReady(true); } });
+    return () => c.abort();
+  }, [host]);
+  useEffect(() => {
+    if (!sourceReady || !source) return;
     const c = new AbortController(); setLoading(true); setError(''); setHistory([]); setVideos([]);
     host.videos(source, c.signal).then(items => {
       if (c.signal.aborted) return;
@@ -71,7 +90,7 @@ export function Shorts({ host }: { host: ShortsHost }) {
       const first = chooseVideo(items, []); setHistory(first ? [createPreview(first, Math.random, settingsRef.current)] : []); setLoading(false);
     }).catch(e => { if (!c.signal.aborted) { setError(e.message); setLoading(false); } });
     return () => c.abort();
-  }, [source, host]);
+  }, [source, sourceReady, host]);
   const commitNext = () => {
     if (settingsOpen || loading || !videos.length) return;
     if (index + 1 < history.length) setIndex(index + 1);

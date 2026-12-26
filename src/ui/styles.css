@@ -78,3 +78,10 @@
 .shorts-access-users label{font-size:14px;font-weight:500}
 .shorts-access-admin{color:#b9c6c0}
 .shorts-access-actions{margin-top:10px}
+.shorts-access-user{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid #2a343a}
+.shorts-access-user:last-child{border-bottom:0}
+.shorts-access-library{display:flex;align-items:center;gap:8px;font-size:13px!important;font-weight:500!important}
+.shorts-access-library select{flex:1;min-width:0}
+.shorts-access-folder{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}
+.shorts-access-folder .shorts-folder-browser{flex-basis:100%}
+.shorts-folder-browser input[type="search"]{width:100%;box-sizing:border-box;margin:0 0 10px!important}

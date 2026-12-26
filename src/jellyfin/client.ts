@@ -10,8 +10,18 @@ const maxFallbackVideos = 100_000;
 function throwIfAborted(signal: AbortSignal) {
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
 }
+function normalizeSources(value: unknown) {
+  return (Array.isArray(value) ? value : [])
+    .filter((x: any) => x && typeof x.userId === 'string' && typeof x.libraryId === 'string')
+    .map((x: any) => ({
+      userId: x.userId,
+      libraryId: x.libraryId,
+      folderId: typeof x.folderId === 'string' ? x.folderId : '',
+      folderName: typeof x.folderName === 'string' ? x.folderName : '',
+    }));
+}
 function authorization(device: string, token?: string) {
-  return `MediaBrowser Client="Jellyfin Shorts", Device="Browser", DeviceId="${device}", Version="0.2.3"${token ? `, Token="${token}"` : ''}`;
+  return `MediaBrowser Client="Jellyfin Shorts", Device="Browser", DeviceId="${device}", Version="0.2.4"${token ? `, Token="${token}"` : ''}`;
 }
 export function normalizeServer(input: string) {
   const u = new URL(input);
@@ -95,6 +105,7 @@ export function createJellyfinHost(session: Session, exit: () => void, onExpired
       return {
         allowAllUsers: data?.allowAllUsers !== false,
         allowedUserIds: Array.isArray(data?.allowedUserIds) ? data.allowedUserIds.filter((x: any) => typeof x === 'string') : [],
+        sources: normalizeSources(data?.sources),
       };
     },
     async saveAccessConfig(config, signal) {
@@ -102,6 +113,7 @@ export function createJellyfinHost(session: Session, exit: () => void, onExpired
       return {
         allowAllUsers: data?.allowAllUsers !== false,
         allowedUserIds: Array.isArray(data?.allowedUserIds) ? data.allowedUserIds.filter((x: any) => typeof x === 'string') : [],
+        sources: normalizeSources(data?.sources),
       };
     },
     async users(signal) {
@@ -111,6 +123,16 @@ export function createJellyfinHost(session: Session, exit: () => void, onExpired
         name: x.Name || x.Id,
         isAdministrator: x.Policy?.IsAdministrator === true,
       }));
+    },
+    async userSource(signal) {
+      const data = await api('/Shorts/Access', signal);
+      const source = data?.source;
+      if (!source || typeof source.libraryId !== 'string' || !source.libraryId) return null;
+      return {
+        libraryId: source.libraryId,
+        folderId: typeof source.folderId === 'string' && source.folderId ? source.folderId : undefined,
+        folderName: typeof source.folderName === 'string' && source.folderName ? source.folderName : undefined,
+      };
     },
     async videos(library, signal) {
       const items: Video[] = [];

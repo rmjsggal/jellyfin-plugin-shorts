@@ -10,6 +10,7 @@ public sealed class AccessConfigRequest
 {
     public bool AllowAllUsers { get; set; } = true;
     public List<string>? AllowedUserIds { get; set; }
+    public List<UserSourceConfig>? Sources { get; set; }
 }
 
 [ApiController]
@@ -25,7 +26,17 @@ public sealed class ShortsController(IUserManager userManager) : ControllerBase
 
     [Authorize]
     [HttpGet("Access")]
-    public IActionResult Access() => Ok(new { allowed = IsCurrentUserAllowed() });
+    public IActionResult Access()
+    {
+        var config = CurrentConfiguration();
+        var allowed = IsApiKey() || AccessRules.IsAllowed(config, CurrentUserId());
+        var source = AccessRules.FindSource(config, CurrentUserId());
+        return Ok(new
+        {
+            allowed,
+            source = source is null ? null : new { libraryId = source.LibraryId, folderId = source.FolderId, folderName = source.FolderName }
+        });
+    }
 
     [Authorize]
     [HttpGet("AccessConfig")]
@@ -33,7 +44,12 @@ public sealed class ShortsController(IUserManager userManager) : ControllerBase
     {
         if (!IsCurrentUserAdmin()) return StatusCode(StatusCodes.Status403Forbidden);
         var config = CurrentConfiguration();
-        return Ok(new { allowAllUsers = config.AllowAllUsers, allowedUserIds = AccessRules.NormalizeUserIds(config.AllowedUserIds) });
+        return Ok(new
+        {
+            allowAllUsers = config.AllowAllUsers,
+            allowedUserIds = AccessRules.NormalizeUserIds(config.AllowedUserIds),
+            sources = AccessRules.NormalizeSources(config.UserSources)
+        });
     }
 
     [Authorize]
@@ -46,8 +62,14 @@ public sealed class ShortsController(IUserManager userManager) : ControllerBase
         var config = plugin.Configuration;
         config.AllowAllUsers = request.AllowAllUsers;
         config.AllowedUserIds = AccessRules.NormalizeUserIds(request.AllowedUserIds);
+        config.UserSources = AccessRules.NormalizeSources(request.Sources);
         plugin.SaveConfiguration(config);
-        return Ok(new { allowAllUsers = config.AllowAllUsers, allowedUserIds = config.AllowedUserIds });
+        return Ok(new
+        {
+            allowAllUsers = config.AllowAllUsers,
+            allowedUserIds = config.AllowedUserIds,
+            sources = config.UserSources
+        });
     }
 
     // Public code only: no configuration, session data or filesystem paths are served.

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Folder, FolderPage, FolderQuery, Library } from '../host/types';
 import { defaultPreviewSettings, normalizePreviewSettings, type PreviewSettings } from '../core/preview';
+import { FolderPicker } from './FolderPicker';
 import { QualitySettings } from './QualityOptions';
 const bands = [
   {title:'Quick clips',range:'Up to 30 seconds'},
@@ -11,47 +12,12 @@ const bands = [
 ];
 export function PreviewSettingsDialog({settings,libraries,library,folder,folders,onSave,onClose,inline=false}:{inline?:boolean;settings:PreviewSettings;libraries:Library[];library:string;folder?:Folder;folders?(parentId:string,query:FolderQuery,signal:AbortSignal):Promise<FolderPage>;onSave(settings:PreviewSettings,library:string,folder?:Folder):void;onClose():void}) {
   const [draftLibrary,setDraftLibrary] = useState(library);
-  const [browse,setBrowse] = useState<Folder[]>(() => folder ? [folder] : []);
+  const [draftFolder,setDraftFolder] = useState<Folder | undefined>(folder);
   useEffect(() => { if (!draftLibrary && library) setDraftLibrary(library); }, [library, draftLibrary]);
   const dialog = useRef<HTMLDialogElement>(null);
   const [draft,setDraft] = useState(() => normalizePreviewSettings(settings));
   useEffect(() => { if (!inline) dialog.current?.showModal(); }, [inline]);
-  const [search,setSearch] = useState('');
-  const [term,setTerm] = useState('');
-  const [folderItems,setFolderItems] = useState<Folder[]>([]);
-  const [folderTotal,setFolderTotal] = useState(0);
-  const [folderLoading,setFolderLoading] = useState(false);
-  const [folderError,setFolderError] = useState('');
-  const folderRequest = useRef<AbortController | null>(null);
-  useEffect(() => { const timer = setTimeout(() => setTerm(search.trim()), 250); return () => clearTimeout(timer); }, [search]);
-  const parentId = browse.length ? browse[browse.length - 1].id : draftLibrary;
-  useEffect(() => {
-    if (!folders || !parentId) { setFolderItems([]); setFolderTotal(0); setFolderError(''); setFolderLoading(false); return; }
-    const controller = new AbortController();
-    folderRequest.current?.abort();
-    folderRequest.current = controller;
-    setFolderItems([]); setFolderTotal(0); setFolderError(''); setFolderLoading(true);
-    folders(parentId, { startIndex: 0, limit: 50, search: term }, controller.signal)
-      .then(result => { if (controller.signal.aborted) return; setFolderItems(result.items); setFolderTotal(result.total); setFolderLoading(false); })
-      .catch(error => { if (controller.signal.aborted) return; setFolderItems([]); setFolderTotal(0); setFolderError(error instanceof Error ? error.message : 'Unable to load folders.'); setFolderLoading(false); });
-    return () => controller.abort();
-  }, [folders, parentId, term]);
-  useEffect(() => () => folderRequest.current?.abort(), []);
-  const draftFolder = browse.length ? browse[browse.length - 1] : undefined;
-  const changeLibrary = (value: string) => { setDraftLibrary(value); setBrowse([]); setSearch(''); setTerm(''); };
-  const goToRoot = () => { setBrowse([]); setSearch(''); setTerm(''); };
-  const goToFolder = (index: number) => { setBrowse(previous => previous.slice(0, index + 1)); setSearch(''); setTerm(''); };
-  const openFolder = (next: Folder) => { setBrowse(previous => [...previous, next]); setSearch(''); setTerm(''); };
-  const loadMoreFolders = () => {
-    if (!folders || !parentId || folderLoading || folderItems.length >= folderTotal) return;
-    const controller = new AbortController();
-    folderRequest.current?.abort();
-    folderRequest.current = controller;
-    setFolderLoading(true);
-    folders(parentId, { startIndex: folderItems.length, limit: 50, search: term }, controller.signal)
-      .then(result => { if (controller.signal.aborted) return; setFolderItems(previous => [...previous, ...result.items]); setFolderTotal(result.total); setFolderLoading(false); })
-      .catch(error => { if (controller.signal.aborted) return; setFolderError(error instanceof Error ? error.message : 'Unable to load folders.'); setFolderLoading(false); });
-  };
+  const changeLibrary = (value: string) => { setDraftLibrary(value); setDraftFolder(undefined); };
   const update = (key:'maxDurations'|'excerptDurations', index:number, value:number) => {
     setDraft(previous => {const values = [...previous[key]] as PreviewSettings[typeof key]; values[index]=value; return {...previous,[key]:values};});
   };
@@ -65,19 +31,7 @@ export function PreviewSettingsDialog({settings,libraries,library,folder,folders
       {draftLibrary && folders && <div className="shorts-folder-picker">
         <p className="shorts-folder-label"><strong>Folder (optional)</strong></p>
         <p>Use the whole library, or open a folder to use only its videos. Nested folders work too.</p>
-        <nav className="shorts-folder-breadcrumb" aria-label="Folder path">
-          <button type="button" aria-current={!draftFolder ? 'location' : undefined} onClick={goToRoot}>{libraries.find(l=>l.id===draftLibrary)?.name || 'Library root'}</button>
-          {browse.map((part,index)=><span key={part.id}><span aria-hidden="true"> / </span><button type="button" aria-current={index===browse.length-1 ? 'location' : undefined} onClick={()=>goToFolder(index)}>{part.name}</button></span>)}
-        </nav>
-        <p className="shorts-folder-selection">{draftFolder ? `Selected folder: ${draftFolder.name}` : 'Selected source: the whole library.'}</p>
-        <input type="search" aria-label="Search folders" placeholder="Search folders in this location" value={search} onChange={e=>setSearch(e.target.value)}/>
-        {folderError && <p role="alert" className="shorts-error">{folderError}</p>}
-        <div className="shorts-folder-list" aria-busy={folderLoading}>
-          {folderLoading && !folderItems.length && <p role="status">Loading folders…</p>}
-          {!folderLoading && !folderError && !folderItems.length && <p>{browse.length ? 'No subfolders here. Videos in this folder are included.' : 'No subfolders here. Videos in the library root are included.'}</p>}
-          {folderItems.map(item=><button type="button" className="shorts-folder-item" key={item.id} onClick={()=>openFolder(item)}><span aria-hidden="true">▸</span> {item.name}</button>)}
-          {folderItems.length < folderTotal && <button type="button" className="shorts-folder-more" onClick={loadMoreFolders} disabled={folderLoading}>{folderLoading ? 'Loading…' : `Show more folders (${folderItems.length} of ${folderTotal})`}</button>}
-        </div>
+        <FolderPicker key={draftLibrary} libraryId={draftLibrary} libraryName={libraries.find(l=>l.id===draftLibrary)?.name || 'Library root'} folder={draftFolder} folders={folders} onChange={setDraftFolder}/>
       </div>}
     </section><section className="shorts-library-setting"><label htmlFor="settings-aspect">Player shape</label><p>Fit your screen, or choose a vertical or horizontal frame. Videos keep their original proportions.</p><select id="settings-aspect" value={draft.aspectRatio} onChange={e=>setDraft({...draft,aspectRatio:e.target.value})}>{[["auto","Fit screen"],["9:16","Vertical · 9:16"],["4:5","Portrait · 4:5"],["1:1","Square · 1:1"],["4:3","Classic · 4:3"],["16:9","Horizontal · 16:9"],["21:9","Cinema · 21:9"]].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></section>
       <QualitySettings value={draft} onChange={change => setDraft({...draft, ...change})}/>

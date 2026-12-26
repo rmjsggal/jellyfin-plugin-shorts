@@ -3,7 +3,9 @@ export interface Library { id: string; name: string }
 export interface Folder { id: string; name: string }
 export interface FolderQuery { startIndex?: number; limit?: number; search?: string }
 export interface FolderPage { items: Folder[]; total: number }
-export interface AccessConfig { allowAllUsers: boolean; allowedUserIds: string[] }
+export interface AccessConfig { allowAllUsers: boolean; allowedUserIds: string[]; sources?: UserSource[] }
+export interface UserSource { userId: string; libraryId: string; folderId: string; folderName: string }
+export interface UserSourceSelection { libraryId: string; folderId?: string; folderName?: string }
 export interface JellyfinUser { id: string; name: string; isAdministrator: boolean }
 export interface Selection { libraryId?: string; folderId?: string; folderName?: string }
 export interface StreamQuality { bitrate?: number; adaptive: boolean }
@@ -23,6 +25,7 @@ export interface ShortsHost {
   accessConfig?(signal: AbortSignal): Promise<AccessConfig>;
   saveAccessConfig?(config: AccessConfig, signal: AbortSignal): Promise<AccessConfig>;
   users?(signal: AbortSignal): Promise<JellyfinUser[]>;
+  userSource?(signal: AbortSignal): Promise<UserSourceSelection | null>;
   videos(library: string, signal: AbortSignal): Promise<Video[]>;
   stream(video: Video, start: number, signal: AbortSignal, quality?: StreamQuality): Promise<Stream>;
   openVideo(video: Video): void;
