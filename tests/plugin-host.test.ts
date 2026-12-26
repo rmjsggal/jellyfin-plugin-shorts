@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createPluginHost } from '../src/plugin/host';
-import { createJellyfinHost } from '../src/jellyfin/client';
+import { createJellyfinHost, normalizeSources } from '../src/jellyfin/client';
 const api={getUrl:(path: string)=> { if (!path) throw new Error('Url name cannot be empty'); return 'https://example.test/jellyfin/'; },getCurrentUserId:()=> 'viewer',accessToken:()=> 'runtime-only-test-token',deviceId:()=> 'browser-device'};
 afterEach(()=>vi.unstubAllGlobals());
 it('uses the existing session and server base path without logging out the host',async()=>{
@@ -193,4 +193,9 @@ it('loads and saves access configuration, sources and lists users',async()=>{
   await expect(host.saveAccessConfig!({allowAllUsers:false,allowedUserIds:['abc'],sources:[{userId:'u1',libraryId:'lib',folderId:'f',folderName:'Folder'}]},signal)).resolves.toEqual({allowAllUsers:false,allowedUserIds:['abc'],sources:[{userId:'u1',libraryId:'lib',folderId:'f',folderName:'Folder'}]});
   await expect(host.users!(signal)).resolves.toEqual([{id:'u1',name:'Alice',isAdministrator:false},{id:'u2',name:'Admin',isAdministrator:true}]);
   await expect(host.userSource!(signal)).resolves.toEqual({libraryId:'lib',folderId:'f',folderName:'Folder'});
+});
+it('normalizes camelCase and PascalCase access sources',()=>{
+  expect(normalizeSources([{UserId:'u1',LibraryId:'lib',FolderId:'folder',FolderName:'Trips'}])).toEqual([{userId:'u1',libraryId:'lib',folderId:'folder',folderName:'Trips'}]);
+  expect(normalizeSources([{userId:'u2',libraryId:'lib'}])).toEqual([{userId:'u2',libraryId:'lib',folderId:'',folderName:''}]);
+  expect(normalizeSources([{UserId:'u3'},null,{userId:'u4',libraryId:'lib',FolderId:null,FolderName:null}])).toEqual([{userId:'u4',libraryId:'lib',folderId:'',folderName:''}]);
 });

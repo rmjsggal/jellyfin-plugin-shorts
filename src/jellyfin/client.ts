@@ -10,18 +10,26 @@ const maxFallbackVideos = 100_000;
 function throwIfAborted(signal: AbortSignal) {
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
 }
-function normalizeSources(value: unknown) {
+export function normalizeSources(value: unknown) {
   return (Array.isArray(value) ? value : [])
-    .filter((x: any) => x && typeof x.userId === 'string' && typeof x.libraryId === 'string')
-    .map((x: any) => ({
-      userId: x.userId,
-      libraryId: x.libraryId,
-      folderId: typeof x.folderId === 'string' ? x.folderId : '',
-      folderName: typeof x.folderName === 'string' ? x.folderName : '',
-    }));
+    .map((x: any) => {
+      if (!x) return null;
+      const userId = x.userId ?? x.UserId;
+      const libraryId = x.libraryId ?? x.LibraryId;
+      if (typeof userId !== 'string' || typeof libraryId !== 'string') return null;
+      const folderId = x.folderId ?? x.FolderId;
+      const folderName = x.folderName ?? x.FolderName;
+      return {
+        userId,
+        libraryId,
+        folderId: typeof folderId === 'string' ? folderId : '',
+        folderName: typeof folderName === 'string' ? folderName : '',
+      };
+    })
+    .filter((x): x is { userId: string; libraryId: string; folderId: string; folderName: string } => x !== null);
 }
 function authorization(device: string, token?: string) {
-  return `MediaBrowser Client="Jellyfin Shorts", Device="Browser", DeviceId="${device}", Version="0.2.4"${token ? `, Token="${token}"` : ''}`;
+  return `MediaBrowser Client="Jellyfin Shorts", Device="Browser", DeviceId="${device}", Version="0.2.5"${token ? `, Token="${token}"` : ''}`;
 }
 export function normalizeServer(input: string) {
   const u = new URL(input);

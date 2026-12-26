@@ -48,7 +48,13 @@ public sealed class ShortsController(IUserManager userManager) : ControllerBase
         {
             allowAllUsers = config.AllowAllUsers,
             allowedUserIds = AccessRules.NormalizeUserIds(config.AllowedUserIds),
-            sources = AccessRules.NormalizeSources(config.UserSources)
+            sources = AccessRules.NormalizeSources(config.UserSources).Select(source => new
+            {
+                userId = source.UserId,
+                libraryId = source.LibraryId,
+                folderId = source.FolderId,
+                folderName = source.FolderName
+            }).ToArray()
         });
     }
 
@@ -68,7 +74,13 @@ public sealed class ShortsController(IUserManager userManager) : ControllerBase
         {
             allowAllUsers = config.AllowAllUsers,
             allowedUserIds = config.AllowedUserIds,
-            sources = config.UserSources
+            sources = config.UserSources.Select(source => new
+            {
+                userId = source.UserId,
+                libraryId = source.LibraryId,
+                folderId = source.FolderId,
+                folderName = source.FolderName
+            }).ToArray()
         });
     }
 

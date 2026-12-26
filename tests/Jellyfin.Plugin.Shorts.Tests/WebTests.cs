@@ -171,6 +171,7 @@ public sealed class WebTests
             Assert.Equal([target.ToString("N")], json.RootElement.GetProperty("allowedUserIds").EnumerateArray().Select(item => item.GetString()!).ToArray());
             var sources = json.RootElement.GetProperty("sources").EnumerateArray().ToArray();
             Assert.Single(sources);
+            Assert.Equal(["userId", "libraryId", "folderId", "folderName"], sources[0].EnumerateObject().Select(property => property.Name).ToArray());
             Assert.Equal(sourceUser.ToString("N"), sources[0].GetProperty("userId").GetString());
             Assert.Equal(sourceLibrary.ToString("N"), sources[0].GetProperty("libraryId").GetString());
             Assert.Equal(string.Empty, sources[0].GetProperty("folderId").GetString());
@@ -184,6 +185,7 @@ public sealed class WebTests
             Assert.Equal([target.ToString("N")], json.RootElement.GetProperty("allowedUserIds").EnumerateArray().Select(item => item.GetString()!).ToArray());
             var sources = json.RootElement.GetProperty("sources").EnumerateArray().ToArray();
             Assert.Single(sources);
+            Assert.Equal(["userId", "libraryId", "folderId", "folderName"], sources[0].EnumerateObject().Select(property => property.Name).ToArray());
             Assert.Equal(sourceLibrary.ToString("N"), sources[0].GetProperty("libraryId").GetString());
         }
 

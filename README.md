@@ -22,6 +22,10 @@ https://raw.githubusercontent.com/rmjsggal/jellyfin-plugin-shorts/main/manifest.
 
 The catalog is populated automatically after a successful version-tag release. Downloadable packages are on the [releases page](https://github.com/rmjsggal/jellyfin-plugin-shorts/releases).
 
+## Changes in 0.2.5
+
+- **Access configuration source keys:** `/Shorts/AccessConfig` now returns source entries with camelCase keys (`userId`, `libraryId`, `folderId`, `folderName`), and the client accepts both camelCase and PascalCase keys. Per-user library and folder selections now survive reloads and saves.
+
 ## Changes in 0.2.4
 
 - **Per-user library and folder selection:** the admin **Who can use Shorts** section now shows every Jellyfin user with a library selector and an optional folder picker. Choose **User's own choice** to keep the user's browser-local selection, or assign a library and optional folder stored in the plugin configuration. The feed consults `/Shorts/Access` before loading videos and uses the assigned source when present. Administrators must also allow the chosen library for that user in Jellyfin. The feed's own Settings dialog still works as a local override.
@@ -106,7 +110,7 @@ The standalone build is in `dist/`. The plugin frontend is embedded in `Jellyfin
 
 ## Automated releases
 
-GitHub Actions checks public-source hygiene, tests both frontend and plugin HTTP behavior, and builds both app modes on pushes and pull requests. A tag such as `v0.2.4` must match the C# project's version `0.2.4.0`.
+GitHub Actions checks public-source hygiene, tests both frontend and plugin HTTP behavior, and builds both app modes on pushes and pull requests. A tag such as `v0.2.5` must match the C# project's version `0.2.5.0`.
 
 Pushing the tag builds the ZIP, publishes a GitHub release with SHA-256 verification, then updates the Jellyfin `manifest.json` catalog. The workflow uses GitHub's built-in token, with no personal access token or home-server credentials. It does not install anything on a private server. Initial releases are marked as previews until real-server integration is validated.
 
