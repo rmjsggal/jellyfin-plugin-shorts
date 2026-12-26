@@ -11,7 +11,7 @@ function throwIfAborted(signal: AbortSignal) {
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
 }
 function authorization(device: string, token?: string) {
-  return `MediaBrowser Client="Jellyfin Shorts", Device="Browser", DeviceId="${device}", Version="0.2.1"${token ? `, Token="${token}"` : ''}`;
+  return `MediaBrowser Client="Jellyfin Shorts", Device="Browser", DeviceId="${device}", Version="0.2.2"${token ? `, Token="${token}"` : ''}`;
 }
 export function normalizeServer(input: string) {
   const u = new URL(input);

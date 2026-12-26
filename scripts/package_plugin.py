@@ -82,7 +82,7 @@ def main():
               'sourceUrl':f'https://github.com/{REPOSITORY}/releases/download/{tag}/{archive.name}',
               'checksum':hashlib.md5(data,usedforsecurity=False).hexdigest().upper(),
               'timestamp':datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-              'changelog':'Fall back to a bounded non-recursive folder walk when a library has no recursive item results, so nested and home-video libraries still play all videos.',
+              'changelog':'Add a persistent Whole videos setting that plays each video from start to finish without preview moments.',
               'dependencies':['5b6550fa-a014-4f4c-8a2c-59a43680ac6d','5e87cc92-571a-4d8d-8d98-d2d4147f9f90']
             }]}]
     (output/'release-manifest.json').write_text(json.dumps(entry,indent=2)+'\n')

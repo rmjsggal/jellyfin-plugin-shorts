@@ -72,3 +72,4 @@
 .shorts-folder-item,.shorts-folder-more{display:block;width:100%;text-align:left;padding:8px 10px;border:1px solid #344047;border-radius:8px;background:#1a2228;color:var(--ink);cursor:pointer;font:inherit;font-size:14px}
 .shorts-folder-item:hover,.shorts-folder-more:hover{border-color:var(--accent)}
 .shorts-folder-more{text-align:center}
+.shorts-moments-off{opacity:.55}

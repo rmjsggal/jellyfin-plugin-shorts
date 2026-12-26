@@ -31,6 +31,6 @@ Metadata is loaded in bounded pages, then selected locally. History is bounded t
 
 ## Validation
 
-Frontend tests cover preview boundaries, nonoverlap, per-range settings, seek mapping, session persistence/expiry, host integration, administrator and folder endpoints, folder-walk fallback paging, cancellation and cycle handling, and mount resolution when the dashboard evaluates inline scripts from a temporary head script. ASP.NET Core TestServer checks authenticated page access, public asset MIME types and resource allowlisting. Release packaging includes only the plugin DLL, license and installation instructions.
+Frontend tests cover preview boundaries, nonoverlap, per-range settings, whole-video defaults and resets, seek mapping, session persistence/expiry, host integration, administrator and folder endpoints, folder-walk fallback paging, cancellation and cycle handling, and mount resolution when the dashboard evaluates inline scripts from a temporary head script. ASP.NET Core TestServer checks authenticated page access, public asset MIME types and resource allowlisting. Release packaging includes only the plugin DLL, license and installation instructions.
 
 Real-server verification remains necessary for Plugin Pages registration/navigation, account switching, base-path deployments, source formats, browser-specific HLS behavior, watched-state preservation with other plugins and cleanup of actual encoders.

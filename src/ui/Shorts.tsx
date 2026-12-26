@@ -34,7 +34,7 @@ export function Shorts({ host }: { host: ShortsHost }) {
   const [estimate] = useState(() => new SessionQuality());
   const quality = sessionQuality ?? settings.quality ?? 'auto';
   const [volume, setVolume] = useState(1);
-  const [segments, setSegments] = useState(true);
+  const [segments, setSegments] = useState(() => !settings.wholeVideos);
   const [paused, setPaused] = useState(false);
   const [scrubbing, setScrubbing] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -67,7 +67,7 @@ export function Shorts({ host }: { host: ShortsHost }) {
     const c = new AbortController(); setLoading(true); setError(''); setHistory([]); setVideos([]);
     host.videos(source, c.signal).then(items => {
       if (c.signal.aborted) return;
-      setVideos(items); setIndex(0); setProgress(0); setPaused(false); setSegments(true);
+      setVideos(items); setIndex(0); setProgress(0); setPaused(false); setSegments(!settingsRef.current.wholeVideos);
       const first = chooseVideo(items, []); setHistory(first ? [createPreview(first, Math.random, settingsRef.current)] : []); setLoading(false);
     }).catch(e => { if (!c.signal.aborted) { setError(e.message); setLoading(false); } });
     return () => c.abort();
@@ -79,9 +79,9 @@ export function Shorts({ host }: { host: ShortsHost }) {
       const v = chooseVideo(videos, history.slice(-40).map(p => p.video.id));
       if (v) { const updated = [...history, createPreview(v, Math.random, settings)].slice(-60); setHistory(updated); setIndex(updated.length - 1); }
     }
-    setProgress(0); setPaused(false); setSegments(true);
+    setProgress(0); setPaused(false); setSegments(!settingsRef.current.wholeVideos);
   };
-  const commitPrevious = () => { if (index > 0) { setIndex(index - 1); setProgress(0); setPaused(false); setSegments(true); } };
+  const commitPrevious = () => { if (index > 0) { setIndex(index - 1); setProgress(0); setPaused(false); setSegments(!settingsRef.current.wholeVideos); } };
   const next = () => swipe.current?.navigate(1);
   const previous = () => swipe.current?.navigate(-1);
   const current = history[index];
@@ -94,7 +94,7 @@ export function Shorts({ host }: { host: ShortsHost }) {
     if (e.key === 'ArrowDown') next(); if (e.key === 'ArrowUp') previous(); if (e.key === ' ') togglePlayback();
   }}>
     {!host.settingsPage && <header className="shorts-header"><div className="shorts-brand"><span className="shorts-mark">▥</span> Shorts</div><div className="shorts-header-actions">{!host.settingsPage && <button onClick={() => setSettingsOpen(v => !v)} aria-expanded={settingsOpen} aria-controls="preview-settings">Settings</button>}<button onClick={host.exit}>{host.exitLabel || 'Sign out'}</button></div></header>}
-    {settingsOpen && <PreviewSettingsDialog settings={settings} libraries={libraries} library={library} folder={folder} folders={host.folders} onClose={() => setSettingsOpen(false)} onSave={(updated, selectedLibrary, selectedFolder) => { setLibrary(selectedLibrary); setFolder(selectedFolder); if (updated.startMuted !== settings.startMuted) setMuted(updated.startMuted !== false); if (updated.quality !== settings.quality) setSessionQuality(undefined); setSettings(updated); host.savePreviewSettings?.(updated, { libraryId: selectedLibrary, folderId: selectedFolder?.id, folderName: selectedFolder?.name }); setSettingsOpen(false); }}/>}
+    {settingsOpen && <PreviewSettingsDialog settings={settings} libraries={libraries} library={library} folder={folder} folders={host.folders} onClose={() => setSettingsOpen(false)} onSave={(updated, selectedLibrary, selectedFolder) => { setLibrary(selectedLibrary); setFolder(selectedFolder); if (updated.startMuted !== settings.startMuted) setMuted(updated.startMuted !== false); if (updated.quality !== settings.quality) setSessionQuality(undefined); if (updated.wholeVideos !== settings.wholeVideos) setSegments(!updated.wholeVideos); setSettings(updated); host.savePreviewSettings?.(updated, { libraryId: selectedLibrary, folderId: selectedFolder?.id, folderName: selectedFolder?.name }); setSettingsOpen(false); }}/>}
     <main className="shorts-layout">
     <SwipeStage ref={swipe} enabled={!!current && !loading && !settingsOpen} canPrevious={index > 0} onNavigate={direction => direction === 1 ? commitNext() : commitPrevious()} onTap={togglePlayback} previousTitle={history[index - 1]?.video.name} nextTitle={history[index + 1]?.video.name}>
       {current && !loading ? <><Player ref={player} key={`${source}-${index}-${replay}`} preview={current} host={host} quality={quality} estimate={estimate} limits={settings} onQuality={setQualityInfo} segments={segments} preloadNext={settings.preloadNext} muted={muted} volume={volume} paused={paused || settingsOpen || scrubbing} onComplete={next} onProgress={setProgress} onNeedsPlay={() => setPaused(true)}/><button className={`shorts-tap-toggle ${paused || feedback ? 'shorts-tap-visible' : ''}`} aria-label={paused ? 'Play video' : 'Pause video'} onClick={togglePlayback}><svg viewBox="0 0 24 24" aria-hidden="true">{paused ? <path d="M8 5v14l11-7z"/> : <path d="M6 5h4v14H6zm8 0h4v14h-4z"/>}</svg></button><div className="shorts-topline"><button className="shorts-segments" aria-label="Segments" aria-pressed={segments} title={segments ? "Continue without segment jumps" : "Return to segments"} onClick={() => setSegments(value => !value)}><svg className="shorts-segments-icon" viewBox="0 0 28 20" aria-hidden="true"><rect x="1" y="3" width="26" height="14" rx="7" fill="none" stroke="currentColor" strokeWidth="2"/><circle cx={segments ? 20 : 8} cy="10" r="4"/></svg><span>{segments ? `Moment ${moment}/${current.excerpts.length} · ${previewDuration.toFixed(0)}s` : 'Segments off'}</span></button><button onClick={() => host.openVideo(current.video)}>Go to movie</button></div><div className="shorts-bottom">

@@ -40,7 +40,7 @@ export const Player = forwardRef<PlayerHandle, PlayerProps>(function Player(prop
   const [error, setError] = useState('');
   const latest = useRef(props);
   latest.current = props;
-  const absoluteTime = useRef(props.preview.excerpts[0].start);
+  const absoluteTime = useRef(props.segments === false ? 0 : props.preview.excerpts[0].start);
   const previousMode = useRef(props.segments !== false);
   const playing = useRef<HTMLVideoElement | null>(null);
   const seekTo = useRef<(segment: number, start: number) => void>(null);
@@ -95,7 +95,8 @@ export const Player = forwardRef<PlayerHandle, PlayerProps>(function Player(prop
     let slot = 0;
     let transitioning = false;
 
-    let requestedStart = preview.excerpts[0].start;
+    const initialStart = props.segments === false ? 0 : preview.excerpts[0].start;
+    let requestedStart = initialStart;
     let lastSample = requestedStart;
     let stalled = false;
     let recovery: ReturnType<typeof setTimeout>;
@@ -269,7 +270,7 @@ export const Player = forwardRef<PlayerHandle, PlayerProps>(function Player(prop
       element.addEventListener('playing', onPlaying);
     }
     if (artwork) artwork.style.visibility = 'visible';
-    void loadAt(0, preview.excerpts[0].start);
+    void loadAt(0, initialStart);
     frame = requestAnimationFrame(tick);
     return () => {
       reloadQuality.current = null;

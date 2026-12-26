@@ -22,6 +22,10 @@ https://raw.githubusercontent.com/rmjsggal/jellyfin-plugin-shorts/main/manifest.
 
 The catalog is populated automatically after a successful version-tag release. Downloadable packages are on the [releases page](https://github.com/rmjsggal/jellyfin-plugin-shorts/releases).
 
+## Changes in 0.2.2
+
+- **Whole videos setting:** Settings now includes **Play whole videos (no preview moments)**. When enabled, every video starts from the beginning in full-video mode with segments off. The per-video Segments button still works as a temporary override for the current video and does not change the saved setting. Preview and moment lengths are ignored while whole videos is on. The default remains preview moments on.
+
 ## Changes in 0.2.1
 
 - **Folder-walk fallback for missing ancestor indexes:** when the recursive `/Items` query returns no usable videos, the host walks the library or folder tree non-recursively with paged child queries. It collects the same video item types with a known runtime at any depth, queues folders breadth-first, skips already visited folders to avoid cycles, honors cancellation, and stops at bounded page and video limits. This covers home-video and nested libraries whose items have no ancestor index rows.
@@ -46,6 +50,8 @@ Each source-length range has its own maximum preview duration and moment length:
 | 40 minutes and above | 60 seconds | 5 seconds |
 
 Videos shorter than their preview cap play in full as one continuous excerpt. Longer videos contribute nonoverlapping moments from different timeline regions, played in chronological order. Settings explains the resulting moment count before saving. In the plugin, choose a library, an optional folder and preview preferences under Dashboard → Plugins → Shorts. The standalone app keeps its Settings button. Use the Shorts icon in the Jellyfin header to open the feed.
+
+Turn on **Play whole videos (no preview moments)** in Settings to play each video from start to finish instead of sampling moments. The feed's Segments button still switches the current video temporarily without changing the saved preference.
 
 The folder picker starts at the chosen library's root. Open folders to browse deeper, use the breadcrumb to return to a parent folder or the library root, search folders at the current location, and load more folders when a library has large pages. The feed queries videos recursively inside the selected library or folder, so a folder picker selection works for libraries whose files live in a parent library's tree. If that recursive query returns no videos, the plugin walks the folder tree in paged non-recursive steps to find videos at any depth. The selected library and folder are stored with the browser-local preferences for that server and user.
 
@@ -92,7 +98,7 @@ The standalone build is in `dist/`. The plugin frontend is embedded in `Jellyfin
 
 ## Automated releases
 
-GitHub Actions checks public-source hygiene, tests both frontend and plugin HTTP behavior, and builds both app modes on pushes and pull requests. A tag such as `v0.2.1` must match the C# project's version `0.2.1.0`.
+GitHub Actions checks public-source hygiene, tests both frontend and plugin HTTP behavior, and builds both app modes on pushes and pull requests. A tag such as `v0.2.2` must match the C# project's version `0.2.2.0`.
 
 Pushing the tag builds the ZIP, publishes a GitHub release with SHA-256 verification, then updates the Jellyfin `manifest.json` catalog. The workflow uses GitHub's built-in token, with no personal access token or home-server credentials. It does not install anything on a private server. Initial releases are marked as previews until real-server integration is validated.
 

@@ -22,7 +22,7 @@ it('stores only preferences and the selected library or folder, scoped to server
   host.savePreviewSettings?.(settings,{libraryId:'home',folderId:'trips',folderName:'Trips'});
   expect([...values.values()][0]).not.toContain(api.accessToken());
   const restored=createPluginHost(api,()=>{},storage);
-  expect(restored.previewSettings).toEqual({...settings,startMuted:true,preloadNext:true,aspectRatio:"auto"});
+  expect(restored.previewSettings).toEqual({...settings,startMuted:true,preloadNext:true,wholeVideos:false,aspectRatio:"auto"});
   expect(restored.libraryId).toBe('home');
   expect(restored.folderId).toBe('trips');
   expect(restored.folderName).toBe('Trips');
