@@ -1,4 +1,5 @@
 using System.Reflection;
+using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller.Library;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -20,12 +21,38 @@ public sealed class UserSourceRequest
     public string? FolderName { get; set; }
 }
 
+public sealed class PlaylistSaveRequest
+{
+    public string? Id { get; set; }
+    public string? Name { get; set; }
+    public List<ShortsPlaylistVideo>? Videos { get; set; }
+    public string? CurrentVideoId { get; set; }
+}
+
+public sealed class PlaylistProgressRequest
+{
+    public string? CurrentVideoId { get; set; }
+}
+
+public sealed class PlaylistActiveRequest
+{
+    public string? Id { get; set; }
+}
+
 [ApiController]
 [Route("Shorts")]
-public sealed class ShortsController(IUserManager userManager) : ControllerBase
+public sealed class ShortsController : ControllerBase
 {
     private const string UserIdClaim = "Jellyfin-UserId";
     private const string ApiKeyClaim = "Jellyfin-IsApiKey";
+    private readonly IUserManager _userManager;
+    private readonly ShortsPlaylistStore _playlistStore;
+
+    public ShortsController(IUserManager userManager, IApplicationPaths applicationPaths)
+    {
+        _userManager = userManager;
+        _playlistStore = new ShortsPlaylistStore(applicationPaths);
+    }
 
     [Authorize]
     [HttpGet("Page")]
@@ -120,6 +147,127 @@ public sealed class ShortsController(IUserManager userManager) : ControllerBase
         });
     }
 
+    [Authorize]
+    [HttpGet("Playlists")]
+    public IActionResult GetPlaylists()
+    {
+        if (CurrentPlaylistUserId() is not { } userId) return StatusCode(StatusCodes.Status403Forbidden);
+        return Ok(_playlistStore.Read(userId, data => new
+        {
+            activePlaylistId = data.ActivePlaylistId,
+            playlists = data.Playlists.Select(playlist => new
+            {
+                id = playlist.Id,
+                name = playlist.Name,
+                count = playlist.Videos.Count,
+                currentVideoId = playlist.CurrentVideoId,
+                updatedAt = playlist.UpdatedAt
+            }).ToArray()
+        }));
+    }
+
+    [Authorize]
+    [HttpGet("Playlists/{id}")]
+    public IActionResult GetPlaylist(string id)
+    {
+        if (CurrentPlaylistUserId() is not { } userId) return StatusCode(StatusCodes.Status403Forbidden);
+        var playlist = _playlistStore.Read(userId, data => data.Playlists.FirstOrDefault(item => item.Id == id));
+        return playlist is null ? NotFound() : Ok(PlaylistResponse(playlist));
+    }
+
+    [Authorize]
+    [HttpPost("Playlists")]
+    public IActionResult SavePlaylist([FromBody] PlaylistSaveRequest request)
+    {
+        if (CurrentPlaylistUserId() is not { } userId) return StatusCode(StatusCodes.Status403Forbidden);
+        if (request is null) return BadRequest(new { error = "Request body is required." });
+        var name = request.Name?.Trim() ?? string.Empty;
+        if (name.Length == 0 || name.Length > ShortsPlaylistStore.MaxNameLength)
+        {
+            return BadRequest(new { error = $"Playlist name must be between 1 and {ShortsPlaylistStore.MaxNameLength} characters." });
+        }
+        if (request.Videos is { Count: > ShortsPlaylistStore.MaxVideos })
+        {
+            return BadRequest(new { error = $"A playlist can contain at most {ShortsPlaylistStore.MaxVideos} videos." });
+        }
+        var videos = NormalizePlaylistVideos(request.Videos);
+        var requestedId = request.Id?.Trim() ?? string.Empty;
+        return _playlistStore.Update(userId, data =>
+        {
+            var playlist = requestedId.Length > 0 ? data.Playlists.FirstOrDefault(item => item.Id == requestedId) : null;
+            if (playlist is null)
+            {
+                if (data.Playlists.Count >= ShortsPlaylistStore.MaxPlaylists)
+                {
+                    return (IActionResult)BadRequest(new { error = $"A user can keep at most {ShortsPlaylistStore.MaxPlaylists} playlists." });
+                }
+                playlist = new ShortsPlaylist
+                {
+                    Id = Guid.NewGuid().ToString("N"),
+                    CurrentVideoId = NormalizeOptional(request.CurrentVideoId)
+                };
+                data.Playlists.Add(playlist);
+            }
+            else if (request.CurrentVideoId is not null)
+            {
+                playlist.CurrentVideoId = NormalizeOptional(request.CurrentVideoId);
+            }
+            playlist.Name = name;
+            playlist.UpdatedAt = DateTime.UtcNow.ToString("O");
+            playlist.Videos = videos;
+            return Ok(PlaylistResponse(playlist));
+        });
+    }
+
+    [Authorize]
+    [HttpPost("Playlists/{id}/progress")]
+    public IActionResult SavePlaylistProgress(string id, [FromBody] PlaylistProgressRequest request)
+    {
+        if (CurrentPlaylistUserId() is not { } userId) return StatusCode(StatusCodes.Status403Forbidden);
+        var videoId = NormalizeOptional(request?.CurrentVideoId);
+        return _playlistStore.Update(userId, data =>
+        {
+            var playlist = data.Playlists.FirstOrDefault(item => item.Id == id);
+            if (playlist is null) return (IActionResult)NotFound();
+            playlist.CurrentVideoId = videoId;
+            return Ok(new { id = playlist.Id, currentVideoId = playlist.CurrentVideoId });
+        });
+    }
+
+    [Authorize]
+    [HttpPost("Playlists/active")]
+    public IActionResult SetActivePlaylist([FromBody] PlaylistActiveRequest request)
+    {
+        if (CurrentPlaylistUserId() is not { } userId) return StatusCode(StatusCodes.Status403Forbidden);
+        var id = request?.Id?.Trim() ?? string.Empty;
+        return _playlistStore.Update(userId, data =>
+        {
+            if (id.Length == 0)
+            {
+                data.ActivePlaylistId = null;
+                return (IActionResult)Ok(new { activePlaylistId = data.ActivePlaylistId });
+            }
+            if (data.Playlists.All(playlist => playlist.Id != id)) return (IActionResult)NotFound();
+            data.ActivePlaylistId = id;
+            return Ok(new { activePlaylistId = id });
+        });
+    }
+
+    [Authorize]
+    [HttpDelete("Playlists/{id}")]
+    public IActionResult DeletePlaylist(string id)
+    {
+        if (CurrentPlaylistUserId() is not { } userId) return StatusCode(StatusCodes.Status403Forbidden);
+        return _playlistStore.Update(userId, data =>
+        {
+            var playlist = data.Playlists.FirstOrDefault(item => item.Id == id);
+            if (playlist is null) return (IActionResult)NotFound();
+            data.Playlists.Remove(playlist);
+            if (data.ActivePlaylistId == id) data.ActivePlaylistId = null;
+            return NoContent();
+        });
+    }
+
     // Public code only: no configuration, session data or filesystem paths are served.
     [AllowAnonymous]
     [HttpGet("Assets/{name}")]
@@ -132,6 +280,55 @@ public sealed class ShortsController(IUserManager userManager) : ControllerBase
 
     private PluginConfiguration CurrentConfiguration() => Plugin.Instance?.Configuration ?? new PluginConfiguration();
 
+    private string? CurrentPlaylistUserId()
+    {
+        var userId = AccessRules.NormalizeUserId(CurrentUserId());
+        return userId.Length > 0 && AccessRules.IsAllowed(CurrentConfiguration(), userId) ? userId : null;
+    }
+
+    private static object PlaylistResponse(ShortsPlaylist playlist) => new
+    {
+        id = playlist.Id,
+        name = playlist.Name,
+        updatedAt = playlist.UpdatedAt,
+        currentVideoId = playlist.CurrentVideoId,
+        videos = playlist.Videos.Select(video => new
+        {
+            id = video.Id,
+            name = video.Name,
+            series = video.Series,
+            duration = video.Duration,
+            dateCreated = video.DateCreated
+        }).ToArray()
+    };
+
+    private static List<ShortsPlaylistVideo> NormalizePlaylistVideos(IEnumerable<ShortsPlaylistVideo>? videos)
+    {
+        var result = new List<ShortsPlaylistVideo>();
+        foreach (var video in videos ?? [])
+        {
+            if (video is null) continue;
+            var id = video.Id?.Trim() ?? string.Empty;
+            if (id.Length == 0) continue;
+            var name = video.Name?.Trim() ?? string.Empty;
+            result.Add(new ShortsPlaylistVideo
+            {
+                Id = id,
+                Name = name.Length > 0 ? name : id,
+                Series = NormalizeOptional(video.Series),
+                Duration = double.IsFinite(video.Duration) && video.Duration >= 0 ? video.Duration : 0,
+                DateCreated = NormalizeOptional(video.DateCreated)
+            });
+        }
+        return result;
+    }
+
+    private static string? NormalizeOptional(string? value)
+    {
+        var trimmed = value?.Trim() ?? string.Empty;
+        return trimmed.Length > 0 ? trimmed : null;
+    }
+
     private string? CurrentUserId() => User.FindFirst(UserIdClaim)?.Value;
 
     private bool IsApiKey() => string.Equals(User.FindFirst(ApiKeyClaim)?.Value, "True", StringComparison.OrdinalIgnoreCase);
@@ -142,9 +339,9 @@ public sealed class ShortsController(IUserManager userManager) : ControllerBase
     {
         if (IsApiKey()) return true;
         if (!Guid.TryParse(CurrentUserId(), out var userId)) return false;
-        var user = userManager.GetUserById(userId);
+        var user = _userManager.GetUserById(userId);
         if (user is null) return false;
-        var dto = userManager.GetUserDto(user, HttpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty);
+        var dto = _userManager.GetUserDto(user, HttpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty);
         return dto?.Policy?.IsAdministrator == true;
     }
 

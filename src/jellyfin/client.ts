@@ -36,8 +36,32 @@ export function normalizeSourceSelection(value: any) {
     folderName: typeof value.folderName === 'string' && value.folderName ? value.folderName : undefined,
   };
 }
+function normalizeSavedVideo(value: any): Video | null {
+  if (!value) return null;
+  const id = value.id ?? value.Id;
+  const name = value.name ?? value.Name;
+  if (typeof id !== 'string' || !id) return null;
+  const rawDuration = value.duration ?? value.Duration;
+  const duration = Number(rawDuration);
+  const video: Video = { id, name: typeof name === 'string' && name ? name : id, duration: Number.isFinite(duration) && duration >= 0 ? duration : 0 };
+  const series = value.series ?? value.Series;
+  if (typeof series === 'string' && series) video.series = series;
+  const dateCreated = value.dateCreated ?? value.DateCreated;
+  if (typeof dateCreated === 'string' && dateCreated) video.dateCreated = dateCreated;
+  return video;
+}
+export function normalizeSavedPlaylist(value: any) {
+  const videos = (Array.isArray(value?.videos) ? value.videos : []).map((video: any) => normalizeSavedVideo(video)).filter((video: Video | null): video is Video => video !== null);
+  return {
+    id: typeof value?.id === 'string' ? value.id : '',
+    name: typeof value?.name === 'string' ? value.name : '',
+    updatedAt: typeof value?.updatedAt === 'string' ? value.updatedAt : '',
+    currentVideoId: typeof value?.currentVideoId === 'string' && value.currentVideoId ? value.currentVideoId : null,
+    videos,
+  };
+}
 function authorization(device: string, token?: string) {
-  return `MediaBrowser Client="Jellyfin Shorts", Device="Browser", DeviceId="${device}", Version="0.2.7"${token ? `, Token="${token}"` : ''}`;
+  return `MediaBrowser Client="Jellyfin Shorts", Device="Browser", DeviceId="${device}", Version="0.2.8"${token ? `, Token="${token}"` : ''}`;
 }
 export function normalizeServer(input: string) {
   const u = new URL(input);
@@ -150,6 +174,39 @@ export function createJellyfinHost(session: Session, exit: () => void, onExpired
         body: JSON.stringify({ libraryId: selection.libraryId, folderId: selection.folderId ?? '', folderName: selection.folderName ?? '' }),
       });
       return normalizeSourceSelection(data?.source);
+    },
+    async playlists(signal) {
+      const data = await api('/Shorts/Playlists', signal);
+      return {
+        activePlaylistId: typeof data?.activePlaylistId === 'string' && data.activePlaylistId ? data.activePlaylistId : null,
+        playlists: (Array.isArray(data?.playlists) ? data.playlists : [])
+          .filter((item: any) => typeof item?.id === 'string' && item.id)
+          .map((item: any) => ({
+            id: item.id,
+            name: typeof item.name === 'string' ? item.name : '',
+            count: Number.isFinite(item.count) ? item.count : 0,
+            currentVideoId: typeof item.currentVideoId === 'string' && item.currentVideoId ? item.currentVideoId : null,
+            updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : '',
+          })),
+      };
+    },
+    async getPlaylist(id, signal) {
+      const data = await api(`/Shorts/Playlists/${encodeURIComponent(id)}`, signal);
+      return normalizeSavedPlaylist(data);
+    },
+    async savePlaylist(record, signal) {
+      const data = await api('/Shorts/Playlists', signal, { method: 'POST', body: JSON.stringify(record) });
+      return normalizeSavedPlaylist(data);
+    },
+    async savePlaylistProgress(id, videoId, signal) {
+      await api(`/Shorts/Playlists/${encodeURIComponent(id)}/progress`, signal, { method: 'POST', body: JSON.stringify({ currentVideoId: videoId }) });
+    },
+    async setActivePlaylist(id, signal) {
+      const data = await api('/Shorts/Playlists/active', signal, { method: 'POST', body: JSON.stringify({ id }) });
+      return typeof data?.activePlaylistId === 'string' && data.activePlaylistId ? data.activePlaylistId : null;
+    },
+    async deletePlaylist(id, signal) {
+      await api(`/Shorts/Playlists/${encodeURIComponent(id)}`, signal, { method: 'DELETE' });
     },
     async videos(library, signal) {
       const items: Video[] = [];

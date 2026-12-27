@@ -196,6 +196,28 @@ it('loads and saves access configuration, sources and lists users',async()=>{
   await expect(host.userSource!(signal)).resolves.toEqual({libraryId:'lib',folderId:'f',folderName:'Folder'});
   await expect(host.saveUserSource!({libraryId:'lib',folderId:'f',folderName:'Folder'},signal)).resolves.toEqual({libraryId:'lib',folderId:'f',folderName:'Folder'});
 });
+it('loads, saves, updates and deletes saved playlists',async()=>{
+  const fetchMock=vi.fn(async(url: unknown,init?: RequestInit)=>{
+    const value=String(url);
+    const method=init?.method??'GET';
+    if(value.endsWith('/Shorts/Playlists')&&method==='POST') return new Response(JSON.stringify({id:'p1',name:'Faves',updatedAt:'2024-01-02T00:00:00Z',currentVideoId:'v2',videos:[{id:'v1',name:'One',duration:60,series:'Show',dateCreated:'2024-01-01T00:00:00Z'},{id:'v2',name:'Two',duration:120}]}));
+    if(value.endsWith('/Shorts/Playlists')&&method==='GET') return new Response(JSON.stringify({activePlaylistId:'p1',playlists:[{id:'p1',name:'Faves',count:2,currentVideoId:'v2',updatedAt:'2024-01-02T00:00:00Z'}]}));
+    if(value.endsWith('/Shorts/Playlists/p1/progress')&&method==='POST') return new Response(JSON.stringify({id:'p1',currentVideoId:'v1'}));
+    if(value.endsWith('/Shorts/Playlists/active')&&method==='POST') return new Response(JSON.stringify({activePlaylistId:'p1'}));
+    if(value.endsWith('/Shorts/Playlists/p1')&&method==='GET') return new Response(JSON.stringify({id:'p1',name:'Faves',updatedAt:'2024-01-02T00:00:00Z',currentVideoId:'v2',videos:[{id:'v1',name:'One',duration:60},{id:'v2',name:'Two',duration:120}]}));
+    if(value.endsWith('/Shorts/Playlists/p1')&&method==='DELETE') return new Response(null,{status:204});
+    throw new Error(`Unexpected request: ${method} ${value}`);
+  });
+  vi.stubGlobal('fetch',fetchMock);
+  const host=createJellyfinHost({server:'https://example.test',token:'test',userId:'user',deviceId:'device'},()=>{});
+  const signal=new AbortController().signal;
+  await expect(host.playlists!(signal)).resolves.toEqual({activePlaylistId:'p1',playlists:[{id:'p1',name:'Faves',count:2,currentVideoId:'v2',updatedAt:'2024-01-02T00:00:00Z'}]});
+  await expect(host.getPlaylist!('p1',signal)).resolves.toEqual({id:'p1',name:'Faves',updatedAt:'2024-01-02T00:00:00Z',currentVideoId:'v2',videos:[{id:'v1',name:'One',duration:60},{id:'v2',name:'Two',duration:120}]});
+  await expect(host.savePlaylist!({name:'Faves',videos:[{id:'v1',name:'One',duration:60},{id:'v2',name:'Two',duration:120}],currentVideoId:'v2'},signal)).resolves.toEqual({id:'p1',name:'Faves',updatedAt:'2024-01-02T00:00:00Z',currentVideoId:'v2',videos:[{id:'v1',name:'One',duration:60,series:'Show',dateCreated:'2024-01-01T00:00:00Z'},{id:'v2',name:'Two',duration:120}]});
+  await expect(host.savePlaylistProgress!('p1','v1',signal)).resolves.toBeUndefined();
+  await expect(host.setActivePlaylist!('p1',signal)).resolves.toBe('p1');
+  await expect(host.deletePlaylist!('p1',signal)).resolves.toBeUndefined();
+});
 it('normalizes camelCase and PascalCase access sources',()=>{
   expect(normalizeSources([{UserId:'u1',LibraryId:'lib',FolderId:'folder',FolderName:'Trips'}])).toEqual([{userId:'u1',libraryId:'lib',folderId:'folder',folderName:'Trips'}]);
   expect(normalizeSources([{userId:'u2',libraryId:'lib'}])).toEqual([{userId:'u2',libraryId:'lib',folderId:'',folderName:''}]);

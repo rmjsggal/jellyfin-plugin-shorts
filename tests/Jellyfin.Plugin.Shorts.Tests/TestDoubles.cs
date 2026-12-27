@@ -11,7 +11,7 @@ namespace Jellyfin.Plugin.Shorts.Tests;
 
 public sealed class TestPaths : IApplicationPaths
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "jellyfin-shorts-tests");
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "jellyfin-shorts-tests", Guid.NewGuid().ToString("N"));
     public string ProgramDataPath => _root;
     public string WebPath => Path.Combine(_root, "web");
     public string ProgramSystemPath => _root;

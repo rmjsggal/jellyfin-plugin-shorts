@@ -105,3 +105,11 @@
 .shorts-playlist-more{width:100%;padding:8px 10px;margin-top:4px;border:1px solid #344047;border-radius:8px;background:#1a2228;color:var(--ink);cursor:pointer;font:inherit;font-size:13px}
 .shorts-playlist-more:hover{border-color:var(--accent)}
 .shorts-seek-feedback{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:6;padding:8px 14px;border-radius:999px;background:#000b;color:#fff;font-size:18px;font-weight:700;pointer-events:none}
+.shorts-playlists-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid #2a343a}
+.shorts-playlists-bar select{flex:1;min-width:150px;margin:0;font-size:13px;width:auto}
+.shorts-playlist-action{padding:6px 10px;font-size:12px;background:#1a2228;border:1px solid #344047;border-radius:8px;color:var(--ink);cursor:pointer;font-family:inherit}
+.shorts-playlist-action:hover{border-color:var(--accent)}
+.shorts-playlist-link{background:none;border:0;padding:4px 2px;color:#9fd7bb;text-decoration:underline;cursor:pointer;font:inherit;font-size:12px}
+.shorts-playlist-save-form,.shorts-playlist-confirm{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex-basis:100%}
+.shorts-playlist-save-form input{flex:1;min-width:120px;margin:0;font-size:13px}
+.shorts-playlist-notice{flex-basis:100%;font-size:12px;color:#b9c6c0}

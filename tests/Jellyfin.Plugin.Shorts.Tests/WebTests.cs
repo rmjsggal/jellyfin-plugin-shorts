@@ -15,13 +15,16 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Hosting;
 using Xunit;
 
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
+
 namespace Jellyfin.Plugin.Shorts.Tests;
 
 public sealed class WebTests
 {
-    private static async Task<WebApplication> Server(PluginConfiguration? config = null, FakeUserManager? users = null)
+    internal static async Task<WebApplication> Server(PluginConfiguration? config = null, FakeUserManager? users = null)
     {
-        var plugin = new Plugin(new TestPaths(), new TestSerializer());
+        var paths = new TestPaths();
+        var plugin = new Plugin(paths, new TestSerializer());
         plugin.UpdateConfiguration(config ?? new PluginConfiguration());
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -29,6 +32,7 @@ public sealed class WebTests
         builder.Services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, TestAuth>("Test", _ => { });
         builder.Services.AddAuthorization();
         builder.Services.AddSingleton<IUserManager>(users ?? new FakeUserManager());
+        builder.Services.AddSingleton<MediaBrowser.Common.Configuration.IApplicationPaths>(paths);
         var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();

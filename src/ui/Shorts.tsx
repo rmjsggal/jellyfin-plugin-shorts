@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { ShortsHost, Library, Folder } from '../host/types';
+import type { ShortsHost, Library, Folder, SavedPlaylist, SavedPlaylistSummary } from '../host/types';
 import { createPreview, locatePreviewTime, normalizePreviewSettings, type Preview, type Video } from '../core/preview';
 import { applyPlaylistOrder, findVideoIndex, formatDateAdded, formatDuration, PLAYLIST_PAGE_SIZE, type PlaylistOrder, type SortDirection } from '../core/playlist';
 import { SwipeStage, type SwipeHandle } from './SwipeStage';
@@ -13,6 +13,7 @@ import { SessionQuality, type Quality } from '../core/quality';
 import { QualityPicker, type QualityStatus } from './QualityOptions';
 import './styles.css';
 export function Shorts({ host }: { host: ShortsHost }) {
+  const savedPlaylistsEnabled = !!(host.playlists && host.getPlaylist);
   const [settings, setSettings] = useState(() => normalizePreviewSettings(host.previewSettings));
   const settingsRef = useRef(settings); settingsRef.current = settings;
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -36,6 +37,14 @@ export function Shorts({ host }: { host: ShortsHost }) {
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
   const [playlistOpen, setPlaylistOpen] = useState(false);
   const [playlistLimit, setPlaylistLimit] = useState(PLAYLIST_PAGE_SIZE);
+  const [savedPlaylists, setSavedPlaylists] = useState<SavedPlaylistSummary[]>([]);
+  const [activePlaylist, setActivePlaylist] = useState<SavedPlaylist | null>(null);
+  const [playlistReady, setPlaylistReady] = useState(!savedPlaylistsEnabled);
+  const [playlistNotice, setPlaylistNotice] = useState('');
+  const [saveNameOpen, setSaveNameOpen] = useState(false);
+  const [newPlaylistName, setNewPlaylistName] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const activePlaylistId = activePlaylist?.id ?? null;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [muted, setMuted] = useState(() => settings.startMuted !== false);
@@ -54,6 +63,17 @@ export function Shorts({ host }: { host: ShortsHost }) {
   const player = useRef<PlayerHandle>(null);
   const root = useRef<HTMLDivElement>(null);
   const swipe = useRef<SwipeHandle>(null);
+  const applyPlaylistRecord = (record: SavedPlaylist) => {
+    const items = record.videos ?? [];
+    setVideos(items); setQueue(items); setOrder('shuffle'); setSortDirection('asc'); setPlaylistLimit(PLAYLIST_PAGE_SIZE);
+    const resumeIndex = findVideoIndex(items, record.currentVideoId ?? undefined);
+    const nextPosition = resumeIndex >= 0 ? resumeIndex : 0;
+    const video = items[nextPosition];
+    setPosition(nextPosition);
+    setCurrent(video ? createPreview(video, Math.random, settingsRef.current) : undefined);
+    setProgress(0); progressRef.current = 0; setPaused(false); setSegments(!settingsRef.current.wholeVideos);
+    setError(''); setLoading(false);
+  };
   useLayoutEffect(() => {
     if (!host.settingsPage || !root.current) return;
     const viewer = root.current;
@@ -93,7 +113,30 @@ export function Shorts({ host }: { host: ShortsHost }) {
     return () => c.abort();
   }, [host]);
   useEffect(() => {
-    if (!sourceReady || !source) return;
+    if (!savedPlaylistsEnabled) { setPlaylistReady(true); return; }
+    const c = new AbortController();
+    (async () => {
+      try {
+        const info = await host.playlists!(c.signal);
+        if (c.signal.aborted) return;
+        setSavedPlaylists(info.playlists);
+        if (info.activePlaylistId) {
+          try {
+            const record = await host.getPlaylist!(info.activePlaylistId, c.signal);
+            if (c.signal.aborted) return;
+            if (record?.id) {
+              applyPlaylistRecord(record);
+              setActivePlaylist(record);
+            }
+          } catch { /* Fall back to library loading when the active playlist is unavailable. */ }
+        }
+      } catch { /* Playlist storage unavailable; keep the library queue. */ }
+      finally { if (!c.signal.aborted) setPlaylistReady(true); }
+    })();
+    return () => c.abort();
+  }, [host]);
+  useEffect(() => {
+    if (!playlistReady || activePlaylistId || !sourceReady || !source) return;
     const c = new AbortController(); setLoading(true); setError(''); setQueue([]); setVideos([]); setCurrent(undefined); setPosition(0); setPlaylistOpen(false);
     host.videos(source, c.signal).then(items => {
       if (c.signal.aborted) return;
@@ -103,7 +146,23 @@ export function Shorts({ host }: { host: ShortsHost }) {
       setCurrent(shuffled[0] ? createPreview(shuffled[0], Math.random, settingsRef.current) : undefined); setLoading(false);
     }).catch(e => { if (!c.signal.aborted) { setError(e.message); setLoading(false); } });
     return () => c.abort();
-  }, [source, sourceReady, host]);
+  }, [source, sourceReady, host, playlistReady, activePlaylistId]);
+  useEffect(() => {
+    if (!activePlaylistId || !current || !host.savePlaylistProgress) return;
+    const videoId = current.video.id;
+    const controller = new AbortController();
+    const timer = setTimeout(() => { void host.savePlaylistProgress!(activePlaylistId, videoId, controller.signal).catch(() => {}); }, 1000);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [activePlaylistId, current?.video.id, host]);
+  useEffect(() => {
+    if (!activePlaylistId || !current || !host.savePlaylistProgress) return;
+    const videoId = current.video.id;
+    const flush = () => { void host.savePlaylistProgress!(activePlaylistId, videoId, new AbortController().signal).catch(() => {}); };
+    const onVisibility = () => { if (document.visibilityState === 'hidden') flush(); };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => { window.removeEventListener('pagehide', flush); document.removeEventListener('visibilitychange', onVisibility); };
+  }, [activePlaylistId, current?.video.id, host]);
   const goToPosition = (target: number) => {
     if (!queue.length) return;
     const nextPosition = ((target % queue.length) + queue.length) % queue.length;
@@ -142,6 +201,85 @@ export function Shorts({ host }: { host: ShortsHost }) {
     setCurrent(createPreview(video, Math.random, settingsRef.current));
     setProgress(0); progressRef.current = 0; setPaused(false); setSegments(!settingsRef.current.wholeVideos);
     setPlaylistOpen(false);
+  };
+  const upsertSummary = (record: SavedPlaylist) => {
+    setSavedPlaylists(previous => {
+      const summary: SavedPlaylistSummary = { id: record.id, name: record.name, count: record.videos.length, currentVideoId: record.currentVideoId, updatedAt: record.updatedAt };
+      return previous.some(item => item.id === record.id)
+        ? previous.map(item => item.id === record.id ? summary : item)
+        : [...previous, summary];
+    });
+  };
+  const loadSavedPlaylist = async (id: string) => {
+    if (!host.getPlaylist) return;
+    setPlaylistNotice('');
+    try {
+      const record = await host.getPlaylist(id, new AbortController().signal);
+      if (!record?.id) throw new Error('Playlist not found');
+      applyPlaylistRecord(record);
+      setActivePlaylist(record);
+      setPlaylistReady(true);
+      await host.setActivePlaylist?.(record.id, new AbortController().signal).catch(() => null);
+    } catch {
+      setPlaylistNotice('Unable to load that playlist.');
+    }
+  };
+  const useLibraryInstead = async () => {
+    if (activePlaylist && host.setActivePlaylist) {
+      try { await host.setActivePlaylist(null, new AbortController().signal); } catch { /* Local state still leaves playlist mode. */ }
+    }
+    setActivePlaylist(null);
+    setPlaylistNotice('');
+    setConfirmDelete(false);
+    setSaveNameOpen(false);
+    setPlaylistReady(true);
+  };
+  const saveNewPlaylist = async () => {
+    if (!host.savePlaylist || !current || !queue.length) return;
+    const name = newPlaylistName.trim();
+    if (!name) { setPlaylistNotice('Enter a playlist name.'); return; }
+    if (name.length > 80) { setPlaylistNotice('Playlist name must be 80 characters or fewer.'); return; }
+    setPlaylistNotice('');
+    try {
+      const saved = await host.savePlaylist({ name, videos: queue, currentVideoId: current.video.id }, new AbortController().signal);
+      if (!saved?.id) throw new Error('Playlist save failed');
+      upsertSummary(saved);
+      setActivePlaylist(saved);
+      setSaveNameOpen(false);
+      setNewPlaylistName('');
+      setPlaylistNotice('Playlist saved.');
+      await host.setActivePlaylist?.(saved.id, new AbortController().signal).catch(() => null);
+    } catch {
+      setPlaylistNotice('Unable to save the playlist.');
+    }
+  };
+  const saveActivePlaylist = async () => {
+    if (!activePlaylist || !host.savePlaylist || !current) return;
+    setPlaylistNotice('');
+    try {
+      const saved = await host.savePlaylist({ id: activePlaylist.id, name: activePlaylist.name, videos: queue, currentVideoId: current.video.id }, new AbortController().signal);
+      if (!saved?.id) throw new Error('Playlist update failed');
+      setActivePlaylist(saved);
+      upsertSummary(saved);
+      setPlaylistNotice('Playlist saved.');
+    } catch {
+      setPlaylistNotice('Unable to save the playlist.');
+    }
+  };
+  const deleteActivePlaylist = async () => {
+    if (!activePlaylist || !host.deletePlaylist) return;
+    const id = activePlaylist.id;
+    setPlaylistNotice('');
+    try {
+      await host.deletePlaylist(id, new AbortController().signal);
+      setSavedPlaylists(previous => previous.filter(item => item.id !== id));
+      setActivePlaylist(null);
+      setConfirmDelete(false);
+      setPlaylistReady(true);
+      setPlaylistNotice('Playlist deleted.');
+    } catch {
+      setPlaylistNotice('Unable to delete the playlist.');
+    }
   };
   const next = () => swipe.current?.navigate(1);
   const previous = () => swipe.current?.navigate(-1);
@@ -195,7 +333,26 @@ export function Shorts({ host }: { host: ShortsHost }) {
           <FullscreenControl/>
         </div>
         <div className="shorts-caption">{current.video.series && <p>{current.video.series}</p>}<h2 className="shorts-video-title" onPointerDown={e => e.stopPropagation()} onPointerMove={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>{current.video.name}</h2></div></div><SeekBar player={player} onScrubbingChange={setScrubbing} key={`${source}-${current.video.id}`} progress={progress} duration={timelineDuration} onSeek={seekTo}/>{playlistOpen && <aside id="shorts-playlist" className="shorts-playlist" aria-label="Playlist" onPointerDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()} onWheel={e => e.stopPropagation()}>
-        <div className="shorts-playlist-head"><h2>Playlist <span>{queue.length} videos</span></h2><button type="button" className="shorts-playlist-close" aria-label="Close playlist" onClick={() => setPlaylistOpen(false)}>×</button></div>
+        <div className="shorts-playlist-head"><h2>{activePlaylist ? activePlaylist.name : 'Playlist'} <span>{queue.length} videos</span></h2><button type="button" className="shorts-playlist-close" aria-label="Close playlist" onClick={() => setPlaylistOpen(false)}>×</button></div>
+        {savedPlaylistsEnabled && <div className="shorts-playlists-bar">
+          <select aria-label="Saved playlists" value={activePlaylistId ?? ''} onChange={e => { const value = e.target.value; if (value) void loadSavedPlaylist(value); else void useLibraryInstead(); }}>
+            <option value="">Open saved playlist…</option>
+            {savedPlaylists.map(playlist => <option key={playlist.id} value={playlist.id}>{playlist.name} · {playlist.count} videos{playlist.id === activePlaylistId ? ' (resume)' : ''}</option>)}
+          </select>
+          {activePlaylist ? <>
+            {host.savePlaylist && <button type="button" className="shorts-playlist-action" onClick={() => void saveActivePlaylist()}>Save changes</button>}
+            {host.deletePlaylist && <button type="button" className="shorts-playlist-action" onClick={() => setConfirmDelete(true)}>Delete</button>}
+            <button type="button" className="shorts-playlist-link" onClick={() => void useLibraryInstead()}>Use library instead</button>
+          </> : <>
+            {host.savePlaylist && (saveNameOpen ? <span className="shorts-playlist-save-form">
+              <input aria-label="Playlist name" placeholder="Playlist name" maxLength={80} value={newPlaylistName} onChange={e => setNewPlaylistName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void saveNewPlaylist(); }}/>
+              <button type="button" className="shorts-playlist-action" onClick={() => void saveNewPlaylist()}>Save playlist</button>
+              <button type="button" className="shorts-playlist-action" onClick={() => { setSaveNameOpen(false); setNewPlaylistName(''); }}>Cancel</button>
+            </span> : <button type="button" className="shorts-playlist-action" onClick={() => { setSaveNameOpen(true); setNewPlaylistName(''); }}>Save</button>)}
+          </>}
+          {confirmDelete && <span className="shorts-playlist-confirm"><span>Delete “{activePlaylist?.name}”?</span><button type="button" className="shorts-playlist-action" onClick={() => void deleteActivePlaylist()}>Confirm delete</button><button type="button" className="shorts-playlist-action" onClick={() => setConfirmDelete(false)}>Cancel</button></span>}
+          {playlistNotice && <span role="status" className="shorts-playlist-notice">{playlistNotice}</span>}
+        </div>}
         <div className="shorts-playlist-controls">
           <label>Sort <select aria-label="Sort playlist" value={order} onChange={e => changeOrder(e.target.value as PlaylistOrder)}><option value="shuffle">Random order</option><option value="name">Name</option><option value="date">Date added</option><option value="duration">Duration</option><option value="series">Series</option></select></label>
           <button type="button" className="shorts-playlist-direction" aria-label={sortDirection === 'asc' ? 'Sort descending' : 'Sort ascending'} aria-pressed={sortDirection === 'desc'} onClick={toggleDirection}>{sortDirection === 'asc' ? 'Asc' : 'Desc'}</button>

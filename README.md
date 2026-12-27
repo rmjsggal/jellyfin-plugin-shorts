@@ -22,6 +22,10 @@ https://raw.githubusercontent.com/rmjsggal/jellyfin-plugin-shorts/main/manifest.
 
 The catalog is populated automatically after a successful version-tag release. Downloadable packages are on the [releases page](https://github.com/rmjsggal/jellyfin-plugin-shorts/releases).
 
+## Changes in 0.2.8
+
+- **Saved playlists and resume:** the Playlist panel now has a saved playlists selector, an inline **Save** flow (name a playlist, or **Save changes** when a saved playlist is active), **Delete** with inline confirmation, and **Use library instead** to leave playlist mode. Saved playlists are stored per user under the plugin data directory, load at any time, and remember the current video. If a playlist is active, opening Shorts resumes it automatically at the saved position and updates progress while you navigate. Sorting and shuffling a loaded playlist updates its order when you save changes.
+
 ## Changes in 0.2.7
 
 - **Playlist panel:** a **Playlist** button in the feed topline opens a drawer with the videos in the current order, including name, duration, date added and a **Now playing** marker. Sort by Name, Date added, Duration or Series in Asc/Desc order, or press **Shuffle** for a fresh random order. Sorting and shuffling re-order the whole queue, keep the current video playing, and the feed steps through that order (wrapping at the end). Large libraries are rendered in pages with **Show more**.
@@ -120,7 +124,7 @@ The standalone build is in `dist/`. The plugin frontend is embedded in `Jellyfin
 
 ## Automated releases
 
-GitHub Actions checks public-source hygiene, tests both frontend and plugin HTTP behavior, and builds both app modes on pushes and pull requests. A tag such as `v0.2.7` must match the C# project's version `0.2.7.0`.
+GitHub Actions checks public-source hygiene, tests both frontend and plugin HTTP behavior, and builds both app modes on pushes and pull requests. A tag such as `v0.2.8` must match the C# project's version `0.2.8.0`.
 
 Pushing the tag builds the ZIP, publishes a GitHub release with SHA-256 verification, then updates the Jellyfin `manifest.json` catalog. The workflow uses GitHub's built-in token, with no personal access token or home-server credentials. It does not install anything on a private server. Initial releases are marked as previews until real-server integration is validated.
 
